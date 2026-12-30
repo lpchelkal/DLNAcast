@@ -1,12 +1,35 @@
-"""Локальные отметки просмотра."""
+"""Локальные отметки просмотра и переход между сериями."""
 import hashlib
 import logging
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import time
 
 DIRECTORY = Path(__file__).resolve().parents[1] / 'data' / 'history'
+EPISODE = re.compile(r'(?i)(.*?)(?:s(\d{1,3})[ ._-]*e|(\d{1,3})x)(\d{1,4})(?!\d)')
+
+
+def episode(path):
+    match = EPISODE.match(path.stem)
+    if not match:
+        return None
+    title = re.sub(r'[ ._-]+', ' ', match[1]).strip().casefold()
+    return title, int(match[2] or match[3]), int(match[4])
+
+
+def following(source, extensions):
+    current = episode(source)
+    if not current:
+        return []
+    title, season, number = current
+    return sorted(p for p in source.parent.iterdir()
+                  if p.suffix.lower() in extensions and not p.name.startswith('.')
+                  and episode(p) == (title, season, number + 1)
+                  and p.is_file() and not p.is_symlink())
+
+
 DIALOG = """on run argv
     try
         if (item 1 of argv) is "resume" then
@@ -14,6 +37,17 @@ DIALOG = """on run argv
             set answer to display dialog promptText with title "DLNAcast" buttons {"Отмена", "С начала", "Продолжить"} default button 3 cancel button 1
             return button returned of answer
         end if
+        set optionsList to items 2 thru -1 of argv
+        if (count of optionsList) is 1 then
+            set promptText to "Смотреть следующую серию?" & return & return & (item 1 of optionsList)
+            display dialog promptText with title "DLNAcast" buttons {"Завершить", "Смотреть"} default button 2 cancel button 1
+            return 1
+        end if
+        set picked to choose from list optionsList with title "DLNAcast" with prompt "Выберите файл следующей серии" OK button name "Смотреть" cancel button name "Завершить"
+        if picked is false then return 0
+        repeat with n from 1 to count of optionsList
+            if (item n of optionsList) is (item 1 of picked) then return n
+        end repeat
     on error number -128
         return 0
     end try
@@ -22,6 +56,14 @@ end run"""
 
 def dialog(*args):
     return subprocess.check_output(['/usr/bin/osascript', '-e', DIALOG, *args], text=True).strip()
+
+
+def offer_next(source, extensions):
+    files = following(source, extensions)
+    if files:
+        choice = int(dialog('next', *(p.name for p in files)))
+        if 1 <= choice <= len(files):
+            return files[choice - 1]
 
 
 class Bookmark:

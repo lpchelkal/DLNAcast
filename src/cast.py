@@ -118,13 +118,16 @@ def stream(source, workspace, bookmark):
 
 
 def main(source):
-    if source.suffix.lower() not in MIMES or not source.is_file():
-        raise SystemExit('Выбери видео, например MP4 или MKV.')
-    bookmark = history.Bookmark(source)
-    with tempfile.TemporaryDirectory(prefix="DLNAcast-") as folder:
-        completed = stream(source, folder, bookmark)
-    if completed:
+    while source:
+        if source.suffix.lower() not in MIMES or not source.is_file():
+            raise SystemExit('Выбери видео, например MP4 или MKV.')
+        bookmark = history.Bookmark(source)
+        with tempfile.TemporaryDirectory(prefix="DLNAcast-") as folder:
+            completed = stream(source, folder, bookmark)
+        if not completed:
+            break
         bookmark.clear()
+        source = history.offer_next(source, MIMES)
 
 
 if __name__ == '__main__':
