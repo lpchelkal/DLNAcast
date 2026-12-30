@@ -1,5 +1,6 @@
 import re
 from video import conversion
+from progress import duration_seconds, run_ffmpeg
 from profile_config import load
 import subprocess
 from pathlib import Path
@@ -32,7 +33,7 @@ def inspect_media(source, cfg, enc):
         result[label] = (index, codec.lower(), channels[1] if channels else '')
     if not result and 'Video:' not in info:
         raise SystemExit('Не удалось прочитать видео. Проверь, что файл скачан полностью.')
-    return result, conversion(info, cfg, enc)
+    return result, conversion(info, cfg, enc), duration_seconds(info)
 
 def choose(labels):
     script = """on run itemsList
@@ -71,7 +72,7 @@ def confirm_conversion(plan):
 
 def prepare(source, folder):
     cfg, enc, sound = load()
-    options, plan = inspect_media(source, cfg, enc)
+    options, plan, duration = inspect_media(source, cfg, enc)
     filters = confirm_conversion(plan) if plan else None
     if len(options) < 2 and not filters and 'audio' not in cfg:
         return source
@@ -88,19 +89,20 @@ def prepare(source, folder):
         return source
     mp4 = filters or source.suffix.lower() in ('.mp4', '.mov', '.m4v')
     target = Path(folder) / ('film.mp4' if mp4 else 'film.mkv')
-    cmd = [FF, '-nostdin', '-loglevel', 'error', '-stats', '-protocol_whitelist',
+    cmd = [FF, '-nostdin', '-loglevel', 'error', '-protocol_whitelist',
            'file', '-i', source, '-map', '0:V:0', *audio]
     if filters:
         print(f'Готовлю временную копию {enc.codec.upper()} SDR, {enc.bitrate/1000:g} кбит/с.', flush=True)
         cmd += ['-vf', filters]
         if enc.hardware:
-            if subprocess.run([*cmd, *enc.arguments(True), target]).returncode == 0:
+            if run_ffmpeg([*cmd, *enc.arguments(True), target], duration, "Перекодирование") == 0:
                 return target
             print('Перехожу на программный кодировщик…', flush=True)
         cmd += ['-y', *enc.arguments(False)]
     else:
         print('Готовлю временную копию без перекодирования видео…', flush=True)
         cmd += ['-c:v', 'copy']
-    if subprocess.run([*cmd, target]).returncode:
+    stage = "Перекодирование" if filters else "Подготовка"
+    if run_ffmpeg([*cmd, target], duration, stage):
         raise SystemExit('Не удалось подготовить видео. Исходный файл сохранён.')
     return target
