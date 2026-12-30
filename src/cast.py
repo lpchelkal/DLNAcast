@@ -1,5 +1,6 @@
 import logging
 import player
+import history
 import tracks
 import tempfile
 from functools import partial
@@ -83,8 +84,9 @@ class Stream(BaseHTTPRequestHandler):
 MIMES = {'.mp4':'video/mp4','.m4v':'video/mp4','.mkv':'video/x-matroska','.avi':'video/x-msvideo','.mov':'video/quicktime','.ts':'video/mp2t','.mpg':'video/mpeg'}
 
 
-def stream(source, workspace):
-    details = {'file': source.name, 'mode': 'Прямая передача'}
+def stream(source, workspace, bookmark):
+    details = {'file': source.name, 'mode': 'Прямая передача',
+               'bookmark': bookmark, 'resume': bookmark.ask()}
     file = tracks.prepare(source, workspace, details)
     ext = file.suffix.lower()
     mime = MIMES[ext]
@@ -112,13 +114,17 @@ def stream(source, workspace):
         logging.info('Session ended')
         server.shutdown()
         server.server_close()
+        bookmark.save()
 
 
 def main(source):
     if source.suffix.lower() not in MIMES or not source.is_file():
         raise SystemExit('Выбери видео, например MP4 или MKV.')
+    bookmark = history.Bookmark(source)
     with tempfile.TemporaryDirectory(prefix="DLNAcast-") as folder:
-        stream(source, folder)
+        completed = stream(source, folder, bookmark)
+    if completed:
+        bookmark.clear()
 
 
 if __name__ == '__main__':

@@ -70,6 +70,10 @@ def monitor(win, action, url, details):
         except curses.error:
             pass
     total, pos = details['duration'], None
+    bookmark = details.get('bookmark')
+    resume = details.get('resume', 0)
+    attempts = 0
+    awaiting = 0
     state = entry = notice = ''
     failures = 0
     start = poll = time.monotonic()
@@ -100,7 +104,7 @@ def monitor(win, action, url, details):
                 if state in ('STOPPED', 'NO_MEDIA_PRESENT'):
                     stopped = stopped or now
                     if now - start >= 9 and now - stopped >= 3:
-                        return
+                        return bool(bookmark and bookmark.finished())
                 else:
                     stopped = None
                 if state in ('PLAYING', 'PAUSED_PLAYBACK'):
@@ -111,6 +115,31 @@ def monitor(win, action, url, details):
                         uri = info.findtext('.//TrackURI')
                         if uri and uri != url:
                             return False
+                        if resume and not awaiting and state == 'PLAYING' and attempts < 3:
+                            attempts += 1
+                            try:
+                                if uri != url:
+                                    raise ValueError('Не подтверждён адрес файла')
+                                action('Seek', Unit='REL_TIME', Target=clock(resume))
+                                awaiting = 1
+                                notice = 'Продолжаю с ' + clock(resume)
+                            except ERRORS:
+                                if attempts >= 3:
+                                    notice = 'Телевизор не принял переход на ' + clock(resume)
+                                    logging.warning('Resume failed')
+                                    if not win:
+                                        print(notice, flush=True)
+                        elif awaiting:
+                            awaiting += 1
+                            if pos is not None and pos >= resume - 2:
+                                awaiting = resume = 0
+                            elif awaiting > 10:
+                                notice = 'Телевизор не подтвердил переход на ' + clock(resume)
+                                awaiting, attempts = 0, 3
+                        if resume and attempts >= 3 and not awaiting and pos is not None and pos >= resume:
+                            resume = 0
+                        if bookmark and not resume:
+                            bookmark.update(pos, total, state)
                     except ERRORS:
                         pos = None
                     poll = time.monotonic() + 1
@@ -155,6 +184,7 @@ def monitor(win, action, url, details):
                     if total:
                         target = min(target, total - 1)
                     action('Seek', Unit='REL_TIME', Target=clock(target))
+                    resume = awaiting = 0
                     notice = 'Запрошен переход на ' + clock(target)
                     entry = ''
                 poll = 0
@@ -179,6 +209,9 @@ def play(action, url, details):
         try:
             info = action('GetPositionInfo')
             if info.findtext('.//TrackURI') == url:
+                bookmark = details.get('bookmark')
+                if bookmark and bookmark.last is not None:
+                    bookmark.update(seconds(info.findtext('.//RelTime')), bookmark.total, 'STOPPED')
                 action('Stop')
         except ERRORS:
             print('Телевизор не подтвердил остановку. Сервер завершает работу.')
