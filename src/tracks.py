@@ -70,7 +70,7 @@ def confirm_conversion(plan):
     raise SystemExit(0)
 
 
-def prepare(source, folder):
+def prepare(source, folder, details=None):
     cfg, enc, sound = load()
     options, plan, duration = inspect_media(source, cfg, enc)
     filters = confirm_conversion(plan) if plan else None
@@ -79,6 +79,8 @@ def prepare(source, folder):
     selected = choose(list(options)) if len(options) > 1 else next(iter(options), None)
     audio = []
     if selected:
+        if details is not None:
+            details['track'] = selected.split('. ', 1)[-1].rsplit(' · ', 2)[0]
         index, codec, layout = options[selected]
         args = sound.arguments(codec, layout)
         if len(options) == 1 and not filters and args == ['-c:a', 'copy']:
@@ -87,6 +89,8 @@ def prepare(source, folder):
         audio = ['-map', '0:' + index, '-disposition:a:0', 'default', *args]
     elif not filters:
         return source
+    if details is not None:
+        details['mode'] = 'Видео перекодировано' if filters else 'Без перекодирования видео'
     mp4 = filters or source.suffix.lower() in ('.mp4', '.mov', '.m4v')
     target = Path(folder) / ('film.mp4' if mp4 else 'film.mkv')
     cmd = [FF, '-nostdin', '-loglevel', 'error', '-protocol_whitelist',

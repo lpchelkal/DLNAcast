@@ -1,0 +1,184 @@
+"""Экран и управление сеансом DLNA."""
+import curses
+import logging
+import os
+import re
+import sys
+import termios
+import time
+import xml.etree.ElementTree as ET
+from http.client import HTTPException
+
+ERRORS = (OSError, HTTPException, ET.ParseError, ValueError)
+STATES = {'PLAYING': '▶ Воспроизведение', 'PAUSED_PLAYBACK': 'Ⅱ Пауза',
+          'TRANSITIONING': 'Загрузка…', 'STOPPED': 'Остановлено',
+          'NO_MEDIA_PRESENT': 'Нет видео'}
+STEPS = {curses.KEY_LEFT: -10, curses.KEY_RIGHT: 10,
+         curses.KEY_DOWN: -60, curses.KEY_UP: 60}
+
+
+def seconds(value):
+    match = re.fullmatch(r'(?:(\d+):)?(\d+):([0-5]\d)(?:\.\d+)?', value or '')
+    if not match or (match[1] and int(match[2]) >= 60):
+        return None
+    return int(match[1] or 0)*3600 + int(match[2])*60 + int(match[3])
+
+
+def clock(n):
+    return '--:--:--' if n is None else f'{n//3600:02}:{n//60%60:02}:{n%60:02}'
+
+
+def draw(win, details, state, pos, total, entry, notice):
+    height, width = win.getmaxyx()
+    width = max(1, min(width - 3, 92))
+    bold = curses.A_BOLD
+    accent = curses.color_pair(1) if curses.has_colors() else bold
+    rows = [('DLNAcast   /   ' + details['tv'], bold),
+            (details['file'], bold)]
+    if height >= 13:
+        rows += [(details['video'], 0), (details['audio'], 0), (details['mode'], 0), ('', 0)]
+    rows.append((STATES.get(state, state), accent | bold))
+    if total and pos is not None:
+        fraction = min(1, pos / total)
+        length = max(1, width - 6)
+        filled = int(length * fraction)
+        rows.append(('█'*filled + '░'*(length-filled) + f'  {int(fraction*100):3d}%', accent))
+    rows += [(clock(pos) + ' / ' + clock(total), bold),
+             ('Переход  ' + entry + '▏' if entry else notice, accent),
+             ('Пробел  Пауза     ← →  10 с     ↓ ↑  1 мин', 0),
+             ('12:30 + Enter  Перейти     Esc  Сброс     Q  Выход', 0)]
+    win.erase()
+    for y, (text, style) in enumerate(rows[:height]):
+        text = ''.join(c if c.isprintable() else ' ' for c in text)
+        if len(text) > width:
+            text = text[:width-1] + '…'
+        try:
+            win.addstr(y, 1, text, style)
+        except curses.error:
+            pass  # Размер окна мог измениться между измерением и выводом.
+    win.refresh()
+
+
+def monitor(win, action, url, details):
+    if win:
+        win.keypad(True)
+        try:
+            curses.curs_set(0)
+            if curses.has_colors():
+                curses.use_default_colors()
+                curses.init_pair(1, curses.COLOR_CYAN, -1)
+        except curses.error:
+            pass
+    total, pos = details['duration'], None
+    state = entry = notice = ''
+    failures = 0
+    start = poll = time.monotonic()
+    stopped = None
+    while True:
+        now = time.monotonic()
+        if now >= poll:
+            poll = now + (1 if win else 3)
+            try:
+                current = action('GetTransportInfo').findtext('.//CurrentTransportState')
+                if not current:
+                    raise ValueError('Missing state')
+            except ERRORS as error:
+                failures += 1
+                stopped = None
+                poll = time.monotonic() + 3
+                logging.warning('Status failed: %s (%d)', type(error).__name__, failures)
+                if failures >= 12:
+                    raise SystemExit('Телевизор не ответил на 12 запросов подряд.')
+                if not win and failures == 1:
+                    print('Телевизор не ответил. Повторяю запрос.', flush=True)
+            else:
+                if failures or current != state:
+                    logging.info('TV state: %s', current)
+                    if not win:
+                        print(current, flush=True)
+                failures, state = 0, current
+                if state in ('STOPPED', 'NO_MEDIA_PRESENT'):
+                    stopped = stopped or now
+                    if now - start >= 9 and now - stopped >= 3:
+                        return
+                else:
+                    stopped = None
+                if state in ('PLAYING', 'PAUSED_PLAYBACK'):
+                    try:
+                        info = action('GetPositionInfo')
+                        pos = seconds(info.findtext('.//RelTime'))
+                        total = seconds(info.findtext('.//TrackDuration')) or total
+                        uri = info.findtext('.//TrackURI')
+                        if uri and uri != url:
+                            return False
+                    except ERRORS:
+                        pos = None
+                    poll = time.monotonic() + 1
+        if not win:
+            time.sleep(max(0, poll - time.monotonic()))
+            continue
+        draw(win, details, state, pos, total, entry,
+             f'Повторяю запрос к телевизору ({failures}/12)' if failures else notice)
+        win.timeout(max(1, int(1000 * (poll - time.monotonic()))))
+        key = win.getch()
+        if key in (ord('q'), ord('Q'), 3):
+            raise KeyboardInterrupt
+        if key in (27, curses.KEY_BACKSPACE, 127, 8):
+            entry = '' if key == 27 else entry[:-1]
+            notice = ''
+        elif 48 <= key <= 58:
+            entry = (entry + chr(key))[:12]
+        elif key in STEPS or key in (32, 10, 13, curses.KEY_ENTER):
+            try:
+                info = action('GetPositionInfo')
+                if info.findtext('.//TrackURI') != url:
+                    raise ValueError('Телевизор не подтвердил адрес видео')
+                if key == 32:
+                    current = action('GetTransportInfo').findtext('.//CurrentTransportState')
+                    if current == 'PLAYING':
+                        action('Pause')
+                    elif current == 'PAUSED_PLAYBACK':
+                        action('Play', Speed='1')
+                    else:
+                        raise ValueError('Пауза сейчас недоступна')
+                    notice = ''
+                else:
+                    if key in STEPS:
+                        current = seconds(info.findtext('.//RelTime'))
+                        if current is None:
+                            raise ValueError('Неизвестна позиция воспроизведения')
+                        target = max(0, current + STEPS[key])
+                    else:
+                        target = seconds(entry)
+                        if target is None:
+                            raise ValueError('Введите время в формате 12:30 или 1:02:30')
+                    if total:
+                        target = min(target, total - 1)
+                    action('Seek', Unit='REL_TIME', Target=clock(target))
+                    notice = 'Запрошен переход на ' + clock(target)
+                    entry = ''
+                poll = 0
+            except ERRORS as error:
+                notice = f'Команда не выполнена — {error}'
+                logging.warning('Control failed: %s', type(error).__name__)
+
+
+def play(action, url, details):
+    try:
+        if sys.stdin.isatty() and sys.stdout.isatty() and os.getenv('TERM') not in ('', 'dumb', None):
+            original = termios.tcgetattr(sys.stdin)
+            try:
+                return curses.wrapper(monitor, action, url, details)
+            except curses.error:
+                logging.warning('Terminal UI unavailable')
+            finally:
+                termios.tcsetattr(sys.stdin, termios.TCSANOW, original)
+        return monitor(None, action, url, details)
+    except KeyboardInterrupt:
+        logging.info('Local stop')
+        try:
+            info = action('GetPositionInfo')
+            if info.findtext('.//TrackURI') == url:
+                action('Stop')
+        except ERRORS:
+            print('Телевизор не подтвердил остановку. Сервер завершает работу.')
