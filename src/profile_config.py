@@ -1,0 +1,78 @@
+import configparser
+import re
+from dataclasses import dataclass
+from connection import CONFIG
+
+
+def rate(value):
+    match = re.fullmatch(r'([1-9][0-9]*)([kKmM]?)', value)
+    if not match:
+        raise ValueError(f'Некорректный битрейт {value}. Примеры: 9000k, 16M')
+    return int(match[1]) * {'': 1, 'k': 1000, 'm': 1000000}[match[2].lower()]
+
+
+@dataclass(frozen=True)
+class Encoding:
+    codec: str = 'h264'
+    bitrate: int = 9000000
+    maximum: int = 16000000
+    pixel: str = 'yuv420p'
+    hardware: bool = True
+
+    def arguments(self, hardware):
+        args = ['-b:v', str(self.bitrate), '-maxrate', str(self.maximum),
+                '-bufsize', str(self.maximum * 3 // 2)]
+        if hardware:
+            args += ['-c:v', self.codec + '_videotoolbox']
+            if self.codec == 'h264':
+                args += ['-profile:v', 'high']
+            elif self.pixel == 'yuv420p10le':
+                args += ['-profile:v', 'main10']
+        else:
+            args += ['-c:v', 'libx264' if self.codec == 'h264' else 'libx265',
+                     '-preset', 'veryfast']
+        if self.codec == 'hevc':
+            args += ['-tag:v', 'hvc1']
+        return args
+
+
+@dataclass(frozen=True)
+class Audio:
+    mode: str = 'auto'
+    codec: str = 'aac'
+    bitrate: int = 192000
+    channels: int = 2
+
+    def arguments(self, codec, layout):
+        if self.mode == 'auto' and codec == self.codec and layout in {
+                1: ('mono',), 2: ('stereo',), 6: ('5.1', '5.1(side)')}[self.channels]:
+            return ['-c:a', 'copy']
+        return ['-c:a', self.codec, '-ac', str(self.channels), '-b:a', str(self.bitrate)]
+
+
+def load(path=CONFIG):
+    cfg = configparser.ConfigParser(interpolation=None)
+    try:
+        with path.open(encoding='utf-8-sig') as f:
+            cfg.read_file(f)
+        t = cfg['transcoding'] if 'transcoding' in cfg else {}
+        enc = Encoding(t.get('video_codec','h264').lower(), rate(t.get('video_bitrate','9000k')),
+                       rate(t.get('max_bitrate','16000k')), t.get('pixel_format','yuv420p').lower(),
+                       cfg.getboolean('transcoding','hardware_acceleration',fallback=True))
+        if enc.codec not in ('h264','hevc') or enc.pixel not in ('yuv420p','yuv420p10le'):
+            raise ValueError('Допустимы h264 или hevc и yuv420p или yuv420p10le')
+        if enc.codec == 'h264' and enc.pixel != 'yuv420p':
+            raise ValueError('Для H.264 выбери yuv420p')
+        if enc.maximum < enc.bitrate:
+            raise ValueError('max_bitrate должен быть не меньше video_bitrate')
+        a = cfg['audio'] if 'audio' in cfg else {}
+        audio = Audio(a.get('mode','auto').lower(), a.get('codec','aac').lower(),
+                      rate(a.get('bitrate','192k')), int(a.get('channels','2')))
+        if audio.mode not in ('auto','encode') or audio.codec not in ('aac','ac3') or audio.channels not in (1,2,6):
+            raise ValueError('В [audio] допустимы auto/encode, aac/ac3 и 1, 2 или 6 каналов')
+        if audio.codec == 'ac3' and audio.bitrate not in {n*1000 for n in
+                (32,40,48,56,64,80,96,112,128,160,192,224,256,320,384,448,512,576,640)}:
+            raise ValueError('Для AC3 укажи стандартный битрейт, например 192k или 448k')
+        return cfg, enc, audio
+    except (OSError, configparser.Error, ValueError) as exc:
+        raise SystemExit(f'Проверь {path.name} — {exc}')

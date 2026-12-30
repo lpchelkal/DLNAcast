@@ -1,0 +1,13 @@
+# Локальные настройки телевизора и журналы
+/config.ini
+/config/config.ini
+*.log
+
+# Зависимости и кэш Python
+/.deps/
+.venv/
+__pycache__/
+*.py[cod]
+
+# macOS
+.DS_Store
