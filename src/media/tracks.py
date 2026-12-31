@@ -10,10 +10,9 @@ from ui.progress import duration_seconds, run_ffmpeg
 from dlna.profile_config import load
 import subprocess
 from pathlib import Path
-from paths import PROJECT_ROOT
+from media.ffmpeg import executable
 
-BIN = PROJECT_ROOT / '.deps/imageio_ffmpeg/binaries'
-FF = next(BIN.glob('ffmpeg-*'), None)
+FF = executable()
 LANG = {'rus':tr('Russian'),'eng':tr('English'),'ukr':tr('Ukrainian'),'jpn':tr('Japanese'),
         'fra':tr('French'),'fre':tr('French'),'spa':tr('Spanish'),'deu':tr('German'),
         'ger':tr('German'),'kor':tr('Korean'),'und':tr('Unknown language')}

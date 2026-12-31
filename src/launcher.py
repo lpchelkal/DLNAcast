@@ -38,6 +38,9 @@ def main(args):
     if args not in ([], ['--language'], ['--devices']):
         usage(sys.stderr)
         return 2
+    if not os.access('/usr/bin/osascript', os.X_OK) or (
+            not args and not os.access('/usr/bin/caffeinate', os.X_OK)):
+        raise SystemExit(tr('Required macOS tools are missing. Check osascript and caffeinate.'))
     if LANGUAGE is None or args == ['--language']:
         languages = [('en', 'English'), ('ru', 'Русский')]
         if LANGUAGE == 'ru':
@@ -46,11 +49,17 @@ def main(args):
                             *(name for _, name in languages)))
         if not choice:
             return 0
-        save_language(languages[choice - 1][0])
+        try:
+            save_language(languages[choice - 1][0])
+        except OSError as exc:
+            raise SystemExit(tr('Could not save the language preference: {}', exc)) from None
         if args == ['--language']:
             return 0
         # Reload translated labels before continuing the first run.
         os.execl(sys.executable, sys.executable, __file__, *args)
+    if not args:
+        from media.ffmpeg import ensure_ffmpeg
+        ensure_ffmpeg()
     if args == ['--devices'] or not Path('config/config.ini').is_file():
         from dlna.devices import setup
         if not setup() or args:

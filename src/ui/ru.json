@@ -192,5 +192,11 @@
   "Delete all cached and temporary copies without confirmation.": "Удалить все готовые и временные копии без подтверждения.",
   "Original files, settings and playback history are preserved.": "Исходные файлы, настройки и история сохраняются.",
   "Cleanup is unavailable during playback or conversion.": "Во время просмотра или конвертации очистка недоступна.",
-  "DLNAcast — Choose a video": "DLNAcast — Выберите видео"
+  "DLNAcast — Choose a video": "DLNAcast — Выберите видео",
+  "Installing FFmpeg in .deps for DLNAcast…": "Устанавливаем FFmpeg в папку .deps для DLNAcast…",
+  "The downloaded FFmpeg binary could not run on this Mac.": "Не удалось запустить загруженную версию FFmpeg на этом компьютере.",
+  "Could not install FFmpeg. Check your internet connection and Python installation (pip or venv), then run ./cast.sh again.": "Не удалось установить FFmpeg. Проверьте подключение к интернету и наличие pip или venv в Python, затем снова запустите ./cast.sh.",
+  "Could not set up FFmpeg: {}": "Не удалось настроить FFmpeg: {}",
+  "Required macOS tools are missing. Check osascript and caffeinate.": "Не найдены системные утилиты macOS. Проверьте наличие osascript и caffeinate.",
+  "Could not save the language preference: {}": "Не удалось сохранить выбранный язык: {}"
 }

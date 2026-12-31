@@ -16,34 +16,22 @@ Run `./cast.sh --language` to switch languages. The preference is stored locally
 
 - A TV that acts as a **DLNA Digital Media Renderer (DMR)** and supports UPnP AVTransport. Browsing shared folders alone is insufficient.
 - A shared local network that allows SSDP discovery and lets the TV reach the HTTP server on your MacBook.
-- Python 3.9 or later, pip and the FFmpeg binary bundled with `imageio-ffmpeg`.
+- [Python 3.9 or later](https://www.python.org/downloads/macos/) with pip or venv. The first download of FFmpeg requires internet access.
 - macOS with Bash, `osascript` and `/usr/bin/caffeinate`. Native AppKit dialogs wrap long labels and scroll through long lists.
 
 ## Quick start
 
-**1. Install the dependency** from the project directory.
-
-```bash
-/usr/local/bin/python3 -m pip install --target .deps imageio-ffmpeg
-```
-
-If your Python executable is elsewhere, replace `/usr/local/bin/python3` in the command and in [cast.sh](cast.sh).
-
-**2. Choose a TV.** Turn it on and connect it to the same network as your MacBook.
-
-```bash
-./cast.sh --devices
-```
-
-Select the TV, review the recommended settings and click **Apply**. DLNAcast creates `config/config.ini` and a separate device profile. If the main configuration is missing, running `./cast.sh` also starts setup before opening the file picker.
-
-Run `./cast.sh --help` to list all options without opening the file picker. Use one option at a time.
-
-**3. Start playback.**
+Download and extract the project archive. Turn on the TV, connect it to the same network as your MacBook, and open the extracted folder in Terminal. Run
 
 ```bash
 ./cast.sh
 ```
+
+1. DLNAcast finds Python automatically. If it is missing, install Python using the link above and run the command again.
+2. Choose the interface language. DLNAcast checks for a working local FFmpeg and, if needed, uses pip to install the binary from `imageio-ffmpeg` in `.deps`. This leaves your system Python packages unchanged.
+3. Choose a TV, review the recommended settings and click **Apply**. DLNAcast creates `config/config.ini` and a separate device profile, then opens the video picker.
+
+Subsequent launches reuse the saved settings and FFmpeg. Use `./cast.sh --devices` to change TVs or `./cast.sh --help` to list options. These commands do not install FFmpeg. Use one option at a time.
 
 Select a file, then choose an audio track and embedded subtitles when available. If conversion is required, choose an option and click **Next**.
 
