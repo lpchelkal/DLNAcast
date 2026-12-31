@@ -1,5 +1,7 @@
-import re
+import os
 from dialogs import dialog
+import re
+from media_cache import Cache, cache_key
 from video import conversion
 from progress import duration_seconds, run_ffmpeg
 from profile_config import load
@@ -36,6 +38,11 @@ def inspect_media(source, cfg, enc):
         raise SystemExit('Не удалось прочитать видео. Проверь, что файл скачан полностью.')
     return result, conversion(info, cfg, enc), duration_seconds(info)
 
+NOTIFY = """on run argv
+    display notification (item 1 of argv) with title "DLNAcast" subtitle "Видео готово к просмотру"
+end run"""
+
+
 def choose(labels, prompt='Выберите аудиодорожку'):
     n = int(dialog('choose', prompt, *labels))
     if not n:
@@ -43,54 +50,11 @@ def choose(labels, prompt='Выберите аудиодорожку'):
     return labels[n-1]
 
 
-DIALOG = """on run argv
-    try
-        set answer to display dialog (item 1 of argv) with title "DLNAcast" with icon caution buttons {"Отмена", "Без конвертации", "Конвертировать"} default button 3 cancel button 1
-        return button returned of answer
-    on error number -128
-        return "Отмена"
-    end try
-end run"""
-
-
-def confirm_conversion(plan):
-    choice = subprocess.check_output(
-        ['/usr/bin/osascript', '-e', DIALOG, plan.warning], text=True
-    ).strip()
-    if choice == 'Конвертировать':
-        return plan.filters
-    if choice == 'Без конвертации':
-        return None
-    raise SystemExit(0)
-
-
-def prepare(source, folder, details=None):
-    cfg, enc, sound = load()
-    options, plan, duration = inspect_media(source, cfg, enc)
-    filters = confirm_conversion(plan) if plan else None
-    if len(options) < 2 and not filters and 'audio' not in cfg:
-        return source
-    selected = choose(list(options)) if len(options) > 1 else next(iter(options), None)
-    audio = []
-    if selected:
-        if details is not None:
-            details['track'] = selected.split('. ', 1)[-1].rsplit(' · ', 2)[0]
-        index, codec, layout = options[selected]
-        args = sound.arguments(codec, layout)
-        if len(options) == 1 and not filters and args == ['-c:a', 'copy']:
-            return source
-        print('Выбрано:', selected, flush=True)
-        audio = ['-map', '0:' + index, '-disposition:a:0', 'default', *args]
-    elif not filters:
-        return source
-    if details is not None:
-        details['mode'] = 'Видео перекодировано' if filters else 'Без перекодирования видео'
-    mp4 = filters or source.suffix.lower() in ('.mp4', '.mov', '.m4v')
-    target = Path(folder) / ('film.mp4' if mp4 else 'film.mkv')
+def encode_file(source, target, filters, enc, audio, duration):
     cmd = [FF, '-nostdin', '-loglevel', 'error', '-protocol_whitelist',
            'file', '-i', source, '-map', '0:V:0', *audio]
     if filters:
-        print(f'Готовлю временную копию {enc.codec.upper()} SDR, {enc.bitrate/1000:g} кбит/с.', flush=True)
+        print(f'Готовлю копию {enc.codec.upper()} SDR, {enc.bitrate/1000:g} кбит/с.', flush=True)
         cmd += ['-vf', filters]
         if enc.hardware:
             if run_ffmpeg([*cmd, *enc.arguments(True), target], duration, "Перекодирование") == 0:
@@ -98,9 +62,69 @@ def prepare(source, folder, details=None):
             print('Перехожу на программный кодировщик…', flush=True)
         cmd += ['-y', *enc.arguments(False)]
     else:
-        print('Готовлю временную копию без перекодирования видео…', flush=True)
+        print('Готовлю копию без перекодирования видео…', flush=True)
         cmd += ['-c:v', 'copy']
     stage = "Перекодирование" if filters else "Подготовка"
     if run_ffmpeg([*cmd, target], duration, stage):
         raise SystemExit('Не удалось подготовить видео. Исходный файл сохранён.')
     return target
+
+
+def prepare(source, folder, details):
+    cfg, enc, sound = load()
+    cache = Cache(cfg)
+    options, plan, duration = inspect_media(source, cfg, enc)
+    selected = choose(list(options)) if len(options) > 1 else next(iter(options), None)
+    audio = []
+    index = None
+    copy_audio = True
+    if selected:
+        details['track'] = selected.split('. ', 1)[-1].rsplit(' · ', 2)[0]
+        index, codec, layout = options[selected]
+        args = sound.arguments(codec, layout)
+        copy_audio = args == ['-c:a', 'copy']
+        mapping = ['-map', '0:' + index, '-disposition:a:0', 'default']
+        audio = mapping + args
+        print('Выбрано:', selected, flush=True)
+
+    filters = None
+    if plan:
+        def current_key():
+            return cache_key(source, index, plan.filters, enc, sound)
+
+        key = current_key()
+        ready = cache.find(key)
+        direct = 'Без конвертации видео'
+        later = 'Перекодировать заранее'
+        if ready:
+            watch = 'Смотреть готовую копию'
+            if choose([watch, direct], 'Для выбранной озвучки есть готовая копия.') == watch:
+                # Ссылка сохраняет файл на время просмотра даже при очистке кэша.
+                local = Path(folder) / 'cached.mp4'
+                os.link(ready, local)
+                details['mode'] = 'Готовая копия из кэша'
+                print('Использую готовую копию.', flush=True)
+                return local
+        else:
+            actions = ['Перекодировать и смотреть']
+            if cache.enabled:
+                actions.insert(1, later)
+            actions.append(direct)
+            choice = choose(actions, plan.warning)
+            if choice == later:
+                estimate = (duration or 0) * (enc.bitrate + sound.bitrate) / 8
+                def encode(target):
+                    encode_file(source, target, plan.filters, enc, audio, duration)
+                cache.prepare(key, estimate, encode, current_key)
+                print('Видео готово. Для просмотра снова выберите исходный файл и ту же озвучку.')
+                subprocess.run(['/usr/bin/osascript', '-e', NOTIFY, source.name], check=False)
+                return None
+            if choice != direct:
+                filters = plan.filters
+
+    if not filters and len(options) < 2 and (copy_audio or 'audio' not in cfg):
+        return source
+    details['mode'] = 'Видео перекодировано' if filters else 'Без перекодирования видео'
+    mp4 = filters or source.suffix.lower() in ('.mp4', '.mov', '.m4v')
+    target = Path(folder) / ('film.mp4' if mp4 else 'film.mkv')
+    return encode_file(source, target, filters, enc, audio, duration)

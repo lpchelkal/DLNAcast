@@ -86,8 +86,11 @@ MIMES = {'.mp4':'video/mp4','.m4v':'video/mp4','.mkv':'video/x-matroska','.avi':
 
 def stream(source, workspace, bookmark):
     details = {'file': source.name, 'mode': 'Прямая передача',
-               'bookmark': bookmark, 'resume': bookmark.ask()}
+               'bookmark': bookmark}
     file = tracks.prepare(source, workspace, details)
+    if file is None:
+        return False
+    details['resume'] = bookmark.ask()
     ext = file.suffix.lower()
     mime = MIMES[ext]
     size=file.stat().st_size
