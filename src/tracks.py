@@ -1,4 +1,5 @@
 import re
+from dialogs import dialog
 from video import conversion
 from progress import duration_seconds, run_ffmpeg
 from profile_config import load
@@ -35,19 +36,12 @@ def inspect_media(source, cfg, enc):
         raise SystemExit('Не удалось прочитать видео. Проверь, что файл скачан полностью.')
     return result, conversion(info, cfg, enc), duration_seconds(info)
 
-def choose(labels):
-    script = """on run itemsList
-        set optionsList to itemsList as list
-        set picked to choose from list optionsList with title "DLNAcast" with prompt "Выбери аудиодорожку" default items {item 1 of optionsList} OK button name "Смотреть" cancel button name "Отмена"
-        if picked is false then return 0
-        repeat with n from 1 to count of optionsList
-            if (item n of optionsList) is (item 1 of picked) then return n
-        end repeat
-    end run"""
-    n = int(subprocess.check_output(['/usr/bin/osascript','-e',script,*labels],text=True))
+def choose(labels, prompt='Выберите аудиодорожку'):
+    n = int(dialog('choose', prompt, *labels))
     if not n:
         raise SystemExit(0)
     return labels[n-1]
+
 
 DIALOG = """on run argv
     try
