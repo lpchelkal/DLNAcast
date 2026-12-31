@@ -4,10 +4,11 @@ usage() {
     cat <<'HELP'
 DLNAcast — передача видео на телевизор по локальной сети
 
-Использование: ./cast.sh [--help | --devices | --clean]
+Использование: ./cast.sh [--help | --devices | --update-profiles | --clean]
 
 Без ключей           Открыть окно выбора видеофайла.
   --help             Показать эту справку и выйти.
+  --update-profiles  Обновить базу профилей LG и Samsung с GitHub.
   --devices          Найти телевизоры в сети и настроить выбранное устройство.
   --clean            Без подтверждения удалить все подготовленные копии из кэша
                      и оставшиеся временные файлы DLNAcast. Исходные видео,
@@ -19,6 +20,7 @@ HELP
 if [ "$#" -eq 1 ]; then
     case "$1" in
         --help) usage; exit 0 ;;
+        --update-profiles) exec /usr/local/bin/python3 src/catalog.py ;;
         --devices) exec /usr/local/bin/python3 src/cast.py --devices ;;
         --clean) exec /usr/local/bin/python3 src/cast.py --clean ;;
     esac

@@ -1,10 +1,15 @@
 """Offline TV recommendations and optional, data-only updates."""
 import json
+import os
 from pathlib import Path
 import re
+import subprocess
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLED = ROOT / 'config/profiles'
+DOWNLOAD = ROOT / 'data/profiles.json'
+REMOTE = 'https://raw.githubusercontent.com/lpchelkal/DLNAcast/main/config/profiles'
 BRANDS = ('lg', 'samsung')
 LIMIT = 2 * 1024 * 1024
 CONFIDENCE = {
@@ -61,7 +66,14 @@ def read_bounded(path):
 
 def load():
     base = {b: read_bounded(BUNDLED / (b + '.json')) for b in BRANDS}
-    validate(base)
+    version = validate(base)
+    if DOWNLOAD.is_file():
+        try:
+            newer = read_bounded(DOWNLOAD)
+            if validate(newer) > version:
+                return newer
+        except (OSError, ValueError, TypeError, RecursionError):
+            print('Обновление повреждено. Используется встроенная база.')
     return base
 
 
@@ -88,3 +100,45 @@ def match(tv):
         if matches:
             return None
     return None
+
+
+def fetch(brand):
+    result = subprocess.run(
+        ['/usr/bin/curl', '-q', '--silent', '--show-error', '--fail', '--max-time', '15',
+         '--max-filesize', str(LIMIT), f'{REMOTE}/{brand}.json'],
+        capture_output=True, timeout=20)
+    if result.returncode:
+        if b'404' in result.stderr:
+            raise ValueError(f'Файл {brand}.json не найден в ветке main на GitHub.')
+        raise ValueError(f'Не удалось скачать {brand}.json. {result.stderr.decode(errors="replace").strip()}')
+    if len(result.stdout) > LIMIT:
+        raise ValueError('Файл профилей слишком большой')
+    return json.loads(result.stdout)
+
+
+def update():
+    try:
+        version = validate(load())
+        incoming = {brand: fetch(brand) for brand in BRANDS}
+        new = validate(incoming)
+        if new <= version:
+            print(f'Новых профилей нет. Установлена версия {version}.')
+            return
+        raw = json.dumps(incoming, ensure_ascii=False).encode()
+        if len(raw) > LIMIT:
+            raise ValueError('База профилей слишком большая')
+        DOWNLOAD.parent.mkdir(exist_ok=True)
+        tmp = tempfile.NamedTemporaryFile(dir=DOWNLOAD.parent, delete=False)
+        try:
+            with tmp:
+                tmp.write(raw)
+            os.replace(tmp.name, DOWNLOAD)
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
+        print(f'База обновлена до версии {new}. Для выбора рекомендаций запустите ./cast.sh --devices.')
+    except (OSError, ValueError, TypeError, RecursionError, subprocess.TimeoutExpired) as exc:
+        raise SystemExit(f'База не изменена. {exc}')
+
+
+if __name__ == '__main__':
+    update()
