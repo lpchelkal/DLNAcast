@@ -59,12 +59,25 @@ class Index:
             self.scanned = end
 
 
+def matches_time(header, target):
+    value = header.partition('=')[2].partition('-')[0]
+    parts = value.split(':')
+    if not 1 <= len(parts) <= 3:
+        return False
+    try:
+        seconds = sum(float(part) * 60**i for i, part in enumerate(reversed(parts)))
+    except ValueError:
+        return False
+    return abs(seconds - target) < 1
+
+
 class Reconnect:
     """Track the original stream timeline when a renderer reopens the URL."""
     def __init__(self, offset=0):
         self.offset = offset
         self.lock = threading.Lock()
         self.pending = None
+        self.restore = None
         self.last = offset
         self.sample_time = time.monotonic()
         self.base = offset
@@ -74,23 +87,40 @@ class Reconnect:
 
     def request(self, target):
         with self.lock:
+            self.restore = None
             self.pending = (target, time.monotonic() + 8)
 
     def cancel(self):
         with self.lock:
             self.pending = None
 
-    def next_request(self):
+    def next_request(self, seek=None):
+        """A renderer GET may consume only a matching terminal command."""
         with self.lock:
-            pending, self.pending = self.pending, None
-            if pending and time.monotonic() <= pending[1]:
-                return pending[0], True
+            if self.pending and time.monotonic() > self.pending[1]:
+                self.pending = None
+            if self.pending:
+                target = self.pending[0]
+                if not seek or matches_time(seek, target):
+                    self.pending = None
+                    return target, True
             return max(self.offset, self.last), False
 
-    def anchor_at(self, stamp):
+    def anchor_at(self, stamp, blocked=False):
         with self.lock:
             self.anchor = round(stamp)
             self.deadline = time.monotonic() + 4
+            if blocked and not self.pending:
+                self.restore = self.last
+
+    def correction(self, raw):
+        """Restore the TV clock once if a remote seek reset its counter."""
+        with self.lock:
+            target, self.restore = self.restore, None
+            if target is None or self.pending or (raw is not None and abs(raw - target) <= 3):
+                return None
+            self.pending = (target, time.monotonic() + 6)
+            return target
 
     def position(self, raw, paused=False):
         if raw is None:

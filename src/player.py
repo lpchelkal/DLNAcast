@@ -151,6 +151,15 @@ def monitor(win, action, url, details):
                         uri = info.findtext('.//TrackURI')
                         if uri and uri != url:
                             return False
+                        if live and uri == url and state == 'PLAYING' and timeline is live.reconnect:
+                            restore = timeline.correction(raw)
+                            if restore is not None:
+                                logging.info('Blocked remote seek, restoring %s', clock(restore))
+                                try:
+                                    action('Seek', Unit='REL_TIME', Target=clock(restore))
+                                except ERRORS as error:
+                                    timeline.cancel()
+                                    logging.warning('Clock restore failed: %s', error)
                         if resume and not awaiting and state == 'PLAYING' and attempts < 3:
                             attempts += 1
                             try:
