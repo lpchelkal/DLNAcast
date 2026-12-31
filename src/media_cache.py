@@ -1,4 +1,6 @@
 """Готовые копии для отложенного просмотра."""
+from contextlib import contextmanager
+import fcntl
 import hashlib
 import os
 from pathlib import Path
@@ -78,3 +80,51 @@ class Cache:
             self.prune(size)
             os.utime(temp, None)
             temp.replace(self.root / (key + '.mp4'))
+
+
+@contextmanager
+def session_lock(cleaning):
+    """Просмотры совместимы между собой, очистке нужен исключительный доступ."""
+    ROOT.parent.mkdir(parents=True, exist_ok=True)
+    with (ROOT.parent / '.session.lock').open('a') as lock:
+        mode = fcntl.LOCK_EX if cleaning else fcntl.LOCK_SH
+        try:
+            fcntl.flock(lock, mode | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SystemExit('DLNAcast занят. Дождитесь окончания просмотра, подготовки или очистки.')
+        yield
+
+
+def clean():
+    """Удалить только файлы, имена которых создаёт DLNAcast."""
+    files, folders = [], []
+    if not ROOT.is_symlink() and not ROOT.parent.is_symlink() and ROOT.is_dir():
+        files.extend(p for p in ROOT.glob('*.mp4') if re.fullmatch('[a-f0-9]{64}', p.stem))
+        folders.extend(p for p in ROOT.glob('partial-*')
+                       if re.fullmatch(r'partial-[a-z0-9_]{8}', p.name))
+
+    tmp = Path(tempfile.gettempdir())
+    folders.extend(p for p in tmp.iterdir()
+                   if re.fullmatch(r'(?:DLNAcast|LGCast)-[a-z0-9_]{8}', p.name))
+    owned = []
+    for folder in folders:
+        if folder.is_symlink() or not folder.is_dir() or folder.stat().st_uid != os.getuid():
+            continue
+        owned.append(folder)
+        files.extend(folder / name for name in ('film.mp4', 'film.mkv', 'cached.mp4', 'live.ts'))
+
+    count = size = 0
+    for path in files:
+        if path.is_symlink() or not path.is_file():
+            continue
+        stat = path.stat()
+        if stat.st_uid != os.getuid():
+            continue
+        path.unlink()
+        count += 1
+        if stat.st_nlink == 1:
+            size += stat.st_size
+    for folder in owned:
+        if not any(folder.iterdir()):
+            folder.rmdir()
+    print(f'Удалено файлов: {count}. Объём: {size / 1_000_000:.2f} МБ.')

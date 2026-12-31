@@ -1,6 +1,7 @@
 import logging
 import player
 import history
+import media_cache
 import tracks
 import tempfile
 from functools import partial
@@ -134,4 +135,9 @@ def main(source):
 
 
 if __name__ == '__main__':
-    main(Path(sys.argv[1]).resolve())
+    cleaning = sys.argv[1:] == ['--clean']
+    with media_cache.session_lock(cleaning):
+        if cleaning:
+            media_cache.clean()
+        else:
+            main(Path(sys.argv[1]).resolve())

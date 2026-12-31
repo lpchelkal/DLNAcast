@@ -17,3 +17,5 @@ __pycache__/
 
 # Подготовленные видео
 /data/cache/
+
+/data/.session.lock
