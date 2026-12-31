@@ -1,4 +1,5 @@
 """Experimental DLNA streaming from a growing MPEG-TS file."""
+from i18n import tr
 import logging
 import ts_seek
 from subtitles import video_args
@@ -13,7 +14,7 @@ from progress import render
 # LG also blocks AVTransport.Seek from the terminal when OP=00.
 # Only next_request() authorizes a change of position.
 FEATURES = 'DLNA.ORG_OP=10;DLNA.ORG_CI=1;DLNA.ORG_FLAGS=01700000000000000000000000000000'
-LABEL = 'Смотреть сразу (экспериментально)'
+LABEL = tr('Stream now (experimental)')
 
 
 def npt_clock(seconds):
@@ -37,9 +38,9 @@ class Live:
             self.minimum = cfg.getint('streaming', 'min_buffer_seconds', fallback=10)
             self.save = cache.enabled and cfg.getboolean('streaming', 'save_to_cache', fallback=True)
             if not 0 <= self.minimum <= self.buffer or self.buffer < 1:
-                raise ValueError('Нужно 0 ≤ min_buffer_seconds ≤ buffer_seconds и buffer_seconds ≥ 1')
+                raise ValueError(tr('Set 0 ≤ min_buffer_seconds ≤ buffer_seconds and buffer_seconds ≥ 1'))
         except ValueError as exc:
-            raise SystemExit(f'Проверь [streaming] — {exc}')
+            raise SystemExit(tr('Check [streaming] — {}', exc))
         self.closed = threading.Event()
         self.process = None
         self.offset = 0
@@ -64,7 +65,7 @@ class Live:
         self.path.unlink(missing_ok=True)
         remaining = max(0, (self.duration or 0) - offset)
         if remaining * (self.enc.bitrate + 256000) * 1.08 / 8 > shutil.disk_usage(self.path.parent).free:
-            raise SystemExit('Недостаточно места для временного MPEG-TS.')
+            raise SystemExit(tr('Not enough disk space for the temporary MPEG-TS file.'))
         for hardware in ([True, False] if self.enc.hardware else [False]):
             self.position, self.speed, self.status = 0, '—', None
             self.closed = threading.Event()
@@ -91,18 +92,18 @@ class Live:
                     time.sleep(.05)
                     continue
                 print('\r\033[2K' + render(self.position, self.buffer, time.monotonic()-start,
-                      stage='Буфер'), end='', flush=True)
+                      stage=tr('Buffering')), end='', flush=True)
                 time.sleep(.25)
             if self.status in (None, 0) and self.path.is_file() and self.path.stat().st_size:
                 if reposition:
                     logging.info('Seek ready in %.2fs', time.monotonic() - start)
                     return
-                print('\r\033[2K' + render(self.buffer, self.buffer, 0, True, 'Буфер'), flush=True)
+                print('\r\033[2K' + render(self.buffer, self.buffer, 0, True, tr('Buffering')), flush=True)
                 return
             self._stop_encoder()
             if hardware and not reposition:
-                print('Повторяю подготовку буфера с программным кодировщиком.')
-        raise SystemExit('Не удалось подготовить поток. Выберите «Перекодировать и смотреть».')
+                print(tr('Retrying with the software encoder.'))
+        raise SystemExit(tr('Could not prepare the stream. Choose “Convert and play”.'))
 
     def stop(self):
         with self.switch_lock:
@@ -132,10 +133,10 @@ class Live:
             subprocess.run([self.ff, '-nostdin', '-loglevel', 'error', '-i', self.path,
                             '-map', '0:v:0', '-map', '0:a:0?', '-c', 'copy', target], check=True)
         try:
-            print('Сохраняю полностью подготовленное видео в кэш…', flush=True)
+            print(tr('Saving the completed video to the cache…'), flush=True)
             self.cache.prepare(self.key, self.path.stat().st_size, remux, self.current_key)
         except (OSError, SystemExit, subprocess.CalledProcessError) as exc:
-            print(f'Не удалось сохранить копию в кэше — {exc}')
+            print(tr('Could not cache the video — {}', exc))
 
     def _reposition(self, target):
         logging.info('Terminal seek outside buffer: %ds -> %ds', self.offset, target)

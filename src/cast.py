@@ -1,3 +1,4 @@
+from i18n import tr
 import logging
 import errno
 import socket
@@ -14,6 +15,7 @@ from functools import partial
 import sys, secrets, threading, re, subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
 from urllib.request import Request
 from xml.sax.saxutils import escape
 import xml.etree.ElementTree as ET
@@ -39,13 +41,13 @@ def media_info(video, details):
                        if 'Video: ' in line and 'attached pic' not in line), '')
     codec = re.search(r'Video: (\w+)', video_line)
     size = re.search(r', (\d+)x(\d+)', video_line)
-    details['video'] = 'Видео   ' + ' · '.join(filter(None, [
+    details['video'] = tr('Video   ') + ' · '.join(filter(None, [
         codec[1].upper() if codec else '',
         f'{size[1]}×{size[2]}' if size else '',
         'HDR' if re.search('smpte2084|arib-std-b67', video_line) else 'SDR']))
     audio = re.search(r'Audio: (\w+).*?Hz, ([^,\n]+)', probe.stderr)
-    details['audio'] = 'Звук    ' + (' · '.join(filter(None, [
-        details.get('track'), audio[1].upper(), audio[2]])) if audio else 'Нет дорожки')
+    details['audio'] = tr('Audio   ') + (' · '.join(filter(None, [
+        details.get('track'), audio[1].upper(), audio[2]])) if audio else tr('No audio track'))
     return f' duration="{match[1]}"' if match else ''
 
 class Stream(BaseHTTPRequestHandler):
@@ -96,7 +98,7 @@ MIMES = {'.mp4':'video/mp4','.m4v':'video/mp4','.mkv':'video/x-matroska','.avi':
 
 
 def stream(source, workspace, bookmark):
-    details = {'file': source.name, 'mode': 'Прямая передача',
+    details = {'file': source.name, 'mode': tr('Direct play'),
                'bookmark': bookmark}
     file = tracks.prepare(source, workspace, details)
     while file is not None:
@@ -104,7 +106,7 @@ def stream(source, workspace, bookmark):
             ip, tv, control_url = discover()
             break
         except NotFound as exc:
-            choice = dialog('missing', f'{exc} Проверьте питание телевизора и подключение к сети.')
+            choice = dialog('missing', tr('{} Check that the TV is on and connected to the network.', exc))
             if choice == '1':
                 continue
             if choice != '2' or not setup():
@@ -113,7 +115,7 @@ def stream(source, workspace, bookmark):
             if file != source and file.parent == Path(workspace):
                 file.unlink(missing_ok=True)
             details.pop('live', None)
-            details['mode'] = 'Прямая передача'
+            details['mode'] = tr('Direct play')
             file = tracks.prepare(source, workspace, details)
     else:
         return False
@@ -129,13 +131,13 @@ def stream(source, workspace, bookmark):
     logging.info('Session started')
     if not live:
         return transmit(file, details, ip, tv, action)
-    print('Поток MPEG-TS. Если телевизор не примет поток, выберите «Перекодировать и смотреть».')
+    print(tr('Streaming MPEG-TS. If playback fails, choose “Convert and play”.'))
     try:
         live.start(0)
         result = transmit(file, details, ip, tv, action)
     except player.ERRORS as exc:
         logging.exception('Stream failed')
-        raise SystemExit(f'Поток не запущен ({exc}). Попробуйте «Перекодировать и смотреть».')
+        raise SystemExit(tr('Could not start streaming ({}). Try “Convert and play”.', exc))
     finally:
         live.stop()
     live.save_complete()
@@ -215,7 +217,7 @@ def transmit(file, details, ip, tv, action):
 def main(source):
     while source:
         if source.suffix.lower() not in MIMES or not source.is_file():
-            raise SystemExit('Выбери видео, например MP4 или MKV.')
+            raise SystemExit(tr('Select a video file, such as MP4 or MKV.'))
         bookmark = history.Bookmark(source)
         with tempfile.TemporaryDirectory(prefix="DLNAcast-") as folder:
             completed = stream(source, folder, bookmark)

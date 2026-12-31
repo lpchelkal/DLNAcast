@@ -1,7 +1,9 @@
 """Локальные отметки просмотра и переход между сериями."""
+from i18n import tr
 import hashlib
 import logging
 from pathlib import Path
+
 import re
 from dialogs import dialog
 import tempfile
@@ -33,7 +35,7 @@ def following(source, extensions):
 def offer_next(source, extensions):
     files = following(source, extensions)
     if files:
-        prompt = 'Смотреть следующую серию?' if len(files) == 1 else 'Выберите файл следующей серии'
+        prompt = tr('Play the next episode?') if len(files) == 1 else tr('Choose the file for the next episode')
         choice = int(dialog('next', prompt, *(p.name for p in files)))
         if 1 <= choice <= len(files):
             return files[choice - 1]
@@ -58,10 +60,10 @@ class Bookmark:
         if pos < 1:
             return 0
         stamp = f'{pos//3600:02}:{pos//60%60:02}:{pos%60:02}'
-        choice = dialog('resume', f'Продолжить просмотр с {stamp}?', self.source.name)
-        if choice == 'Продолжить':
+        choice = dialog('resume', tr('Resume playback at {}?', stamp), self.source.name)
+        if choice == 'resume':
             return pos
-        if choice == 'С начала':
+        if choice == 'restart':
             return 0
         raise SystemExit(0)
 

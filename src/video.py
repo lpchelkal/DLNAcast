@@ -1,4 +1,5 @@
 """Подбор параметров FFmpeg для профиля телевизора."""
+from i18n import tr
 import configparser
 import re
 from dataclasses import dataclass
@@ -22,28 +23,28 @@ def conversion(info, cfg, enc, *, subtitles=False):
             codecs = profile['codecs'].lower().replace(',', ' ').split()
             formats = profile['pixel_formats'].lower().replace(',', ' ').split()
             if min(width, height) < 2 or enc.codec not in codecs or enc.pixel not in formats:
-                raise ValueError(f'Нужны размеры от 2 пикселей и поддержка {enc.codec}, {enc.pixel}')
+                raise ValueError(tr('Frame dimensions must be at least 2 pixels and the profile must support {}, {}', enc.codec, enc.pixel))
     except (OSError, configparser.Error, KeyError, ValueError) as exc:
-        raise SystemExit(f'Проверь [video] в config.ini — {exc}')
+        raise SystemExit(tr('Check [video] in config.ini — {}', exc))
 
     line = next((s for s in info.splitlines() if 'Video: ' in s and 'attached pic' not in s), '')
     desc = re.search(r'Video: (\w+)[^,]*,\s*(\w+)', line)
     size = re.search(r',\s*(\d+)x(\d+)\b', line)
     if not desc or not size:
-        raise SystemExit('FFmpeg не определил формат или размеры видео.')
+        raise SystemExit(tr('FFmpeg could not determine the video format or frame size.'))
     codec, pixel = desc.groups()
     w, h = map(int, size.groups())
     is_hdr = 'smpte2084' in line or 'arib-std-b67' in line
     reasons = []
     if check:
         if w > width or h > height:
-            reasons.append(f'Размер кадра {w}×{h} превышает предел {width}×{height}.')
+            reasons.append(tr('Frame size {}×{} exceeds the limit of {}×{}.', w, h, width, height))
         if codec not in codecs:
-            reasons.append(f'Кодек {codec.upper()} отсутствует в профиле.')
+            reasons.append(tr('The profile does not include the {} codec.', codec.upper()))
         if pixel not in formats:
-            reasons.append(f'Формат пикселей {pixel} отсутствует в профиле.')
+            reasons.append(tr('The profile does not include the {} pixel format.', pixel))
         if is_hdr and not hdr:
-            reasons.append('Профиль не поддерживает HDR.')
+            reasons.append(tr('The profile does not support HDR.'))
     else:
         width, height = w, h
     if not reasons and not subtitles:
@@ -59,12 +60,12 @@ def conversion(info, cfg, enc, *, subtitles=False):
                     'zscale=transfer=bt709:matrix=bt709:range=limited:dither=error_diffusion']
     filters.append('format=' + enc.pixel)
     output = f'{out_w}×{out_h}, {enc.codec.upper()}, {enc.pixel}, SDR'
-    warning = ('Субтитры будут встроены в изображение. Для этого нужно перекодировать видео.'
-               if subtitles else 'Видео может не воспроизводиться на телевизоре.')
+    warning = (tr('Subtitles will be burned into the video. This requires re-encoding.')
+               if subtitles else tr('This video may not play on the TV.'))
     if reasons:
         warning += '\n\n' + '\n'.join('• ' + reason for reason in reasons)
-    warning += f'\n\nПосле конвертации — {output}.'
-    warning += '\nПодготовка всей записи может занять десятки минут.'
+    warning += tr('\n\nOutput — {}.', output)
+    warning += tr('\nPreparing the entire video may take tens of minutes.')
     if not subtitles:
-        warning += '\nНастройки звука применяются во всех режимах.'
+        warning += tr('\nAudio settings apply to all modes.')
     return Conversion(','.join(filters), warning)

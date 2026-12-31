@@ -1,4 +1,5 @@
 """Экран и управление сеансом DLNA."""
+from i18n import tr
 import curses
 import logging
 import os
@@ -11,9 +12,9 @@ from http.client import HTTPException
 
 ERRORS = (OSError, HTTPException, ET.ParseError, ValueError)
 TRANSITIONS = ('TRANSITIONING', 'LG_TRANSITIONING')
-STATES = {'LG_TRANSITIONING': 'Загрузка…', 'PLAYING': '▶ Воспроизведение', 'PAUSED_PLAYBACK': 'Ⅱ Пауза',
-          'TRANSITIONING': 'Загрузка…', 'STOPPED': 'Остановлено',
-          'NO_MEDIA_PRESENT': 'Нет видео'}
+STATES = {'LG_TRANSITIONING': tr('Loading…'), 'PLAYING': tr('▶ Playing'), 'PAUSED_PLAYBACK': tr('Ⅱ Paused'),
+          'TRANSITIONING': tr('Loading…'), 'STOPPED': tr('Stopped'),
+          'NO_MEDIA_PRESENT': tr('No media')}
 STEPS = {curses.KEY_LEFT: -10, curses.KEY_RIGHT: 10,
          curses.KEY_DOWN: -60, curses.KEY_UP: 60}
 
@@ -37,7 +38,7 @@ def draw(win, details, state, pos, total, entry, notice):
     rows = [('DLNAcast   /   ' + details['tv'], bold),
             (details['file'], bold)]
     if height >= 13:
-        caption = 'Субтитры   ' + details['subtitle_label'] if details.get('subtitle_label') else ''
+        caption = tr('Subtitles   ') + details['subtitle_label'] if details.get('subtitle_label') else ''
         rows += [(details['video'], 0), (details['audio'], 0), (details['mode'], 0), (caption, 0)]
     rows.append((STATES.get(state, state), accent | bold))
     if total and pos is not None:
@@ -56,11 +57,11 @@ def draw(win, details, state, pos, total, entry, notice):
             rows.append(('█'*filled + '░'*(length-filled) + f'  {int(fraction*100):3d}%', bold))
         ahead = max(0, encoded - pos) if pos is not None else None
         warning = ahead is not None and ahead < live.minimum and live.status is None
-        rows.append((f'Кодирование  {clock(encoded)}   {live.speed}   Запас  {clock(ahead)}'
-                     + ('  Мало данных' if warning else ''), bold if warning else 0))
-    rows += [('Переход  ' + entry + '▏' if entry else notice, accent),
-             ('Пробел  Пауза     ← →  10 с     ↓ ↑  1 мин', 0),
-             ('12:30 + Enter  Перейти     Esc  Сброс     Q  Выход', 0)]
+        rows.append((tr('Encoding  {}   {}   Buffer  {}', clock(encoded), live.speed, clock(ahead))
+                     + (tr('  Low buffer') if warning else ''), bold if warning else 0))
+    rows += [(tr('Seek  ') + entry + '▏' if entry else notice, accent),
+             (tr('Space  Pause     ← →  10 sec     ↓ ↑  1 min'), 0),
+             (tr('12:30 + Enter  Seek     Esc  Clear     Q  Quit'), 0)]
     win.erase()
     for y, (text, style) in enumerate(rows[:height]):
         text = ''.join(c if c.isprintable() else ' ' for c in text)
@@ -99,11 +100,11 @@ def monitor(win, action, url, details):
         if live and live.switching:
             stopped = None
             if win:
-                draw(win, details, state, pos, total, entry, 'Подготовка видео с новой позиции…')
+                draw(win, details, state, pos, total, entry, tr('Preparing video at the new position…'))
             time.sleep(.1)
             continue
         if live and live.status not in (None, 0) and not live.switching:
-            raise SystemExit('Кодирование прервано. Проверьте свободное место или выберите полную конвертацию.')
+            raise SystemExit(tr('Encoding stopped. Check available disk space or choose “Convert and play”.'))
         if now >= poll:
             poll = now + (1 if win else 3)
             try:
@@ -116,9 +117,9 @@ def monitor(win, action, url, details):
                 poll = time.monotonic() + 3
                 logging.warning('Status failed: %s (%d)', type(error).__name__, failures)
                 if failures >= 12:
-                    raise SystemExit('Телевизор не ответил на 12 запросов подряд.')
+                    raise SystemExit(tr('The TV did not respond to 12 consecutive requests.'))
                 if not win and failures == 1:
-                    print('Телевизор не ответил. Повторяю запрос.', flush=True)
+                    print(tr('The TV did not respond. Retrying.'), flush=True)
             else:
                 if failures or current != state:
                     logging.info('TV state: %s', current)
@@ -133,8 +134,7 @@ def monitor(win, action, url, details):
                             return False
                         logging.warning('TV stalled in %s for 30 seconds', state)
                         action('Stop')
-                        raise SystemExit('Телевизор не завершил загрузку за 30 секунд. '
-                                         'Сеанс остановлен. Попробуйте «Перекодировать и смотреть».')
+                        raise SystemExit(tr('The TV took more than 30 seconds to load. Playback stopped. Try “Convert and play”.'))
                 else:
                     loading_since = None
                 if state in ('STOPPED', 'NO_MEDIA_PRESENT'):
@@ -160,7 +160,7 @@ def monitor(win, action, url, details):
                                 notice = ''
                                 pending = None
                             elif time.monotonic() > deadline:
-                                notice = 'Телевизор не подтвердил переход'
+                                notice = tr('The TV did not confirm the seek')
                                 pending = None
                         uri = info.findtext('.//TrackURI')
                         if uri and uri != url:
@@ -178,13 +178,13 @@ def monitor(win, action, url, details):
                             attempts += 1
                             try:
                                 if uri != url:
-                                    raise ValueError('Не подтверждён адрес файла')
+                                    raise ValueError(tr('Could not verify the file URL'))
                                 action('Seek', Unit='REL_TIME', Target=clock(resume))
                                 awaiting = 1
-                                notice = 'Продолжаю с ' + clock(resume)
+                                notice = tr('Resuming at ') + clock(resume)
                             except ERRORS:
                                 if attempts >= 3:
-                                    notice = 'Телевизор не принял переход на ' + clock(resume)
+                                    notice = tr('The TV rejected the seek to ') + clock(resume)
                                     logging.warning('Resume failed')
                                     if not win:
                                         print(notice, flush=True)
@@ -193,7 +193,7 @@ def monitor(win, action, url, details):
                             if pos is not None and pos >= resume - 2:
                                 awaiting = resume = 0
                             elif awaiting > 10:
-                                notice = 'Телевизор не подтвердил переход на ' + clock(resume)
+                                notice = tr('The TV did not confirm the seek to ') + clock(resume)
                                 awaiting, attempts = 0, 3
                         if resume and attempts >= 3 and not awaiting and pos is not None and pos >= resume:
                             resume = 0
@@ -206,7 +206,7 @@ def monitor(win, action, url, details):
             time.sleep(max(0, poll - time.monotonic()))
             continue
         draw(win, details, state, pos, total, entry,
-             f'Повторяю запрос к телевизору ({failures}/12)' if failures else notice)
+             tr('Retrying TV request ({}/12)', failures) if failures else notice)
         win.timeout(max(1, int(1000 * (poll - time.monotonic()))))
         key = win.getch()
         if key in (ord('q'), ord('Q'), 3):
@@ -221,7 +221,7 @@ def monitor(win, action, url, details):
             try:
                 info = action('GetPositionInfo')
                 if info.findtext('.//TrackURI') != url:
-                    raise ValueError('Телевизор не подтвердил адрес видео')
+                    raise ValueError(tr('The TV did not confirm the video URL'))
                 if key == 32:
                     current = action('GetTransportInfo').findtext('.//CurrentTransportState')
                     if current == 'PLAYING':
@@ -229,20 +229,20 @@ def monitor(win, action, url, details):
                     elif current == 'PAUSED_PLAYBACK':
                         action('Play', Speed='1')
                     else:
-                        raise ValueError('Пауза сейчас недоступна')
+                        raise ValueError(tr('Pause is currently unavailable'))
                     notice = ''
                 else:
                     if key in STEPS:
                         current = seconds(info.findtext('.//RelTime'))
                         if current is None:
-                            raise ValueError('Неизвестна позиция воспроизведения')
+                            raise ValueError(tr('Playback position unknown'))
                         if live:
                             current = live.reconnect.position(current)
                         target = max(0, current + STEPS[key])
                     else:
                         target = seconds(entry)
                         if target is None:
-                            raise ValueError('Введите время в формате 12:30 или 1:02:30')
+                            raise ValueError(tr('Enter a time such as 12:30 or 1:02:30'))
                     if total:
                         target = min(target, total - 1)
                     if live:
@@ -255,18 +255,18 @@ def monitor(win, action, url, details):
                         except ERRORS as error:
                             timeline.cancel()
                             logging.warning('Stream Seek rejected: %s', error)
-                            notice = f'Телевизор отклонил переход на {clock(target)}'
+                            notice = tr('The TV rejected the seek to {}', clock(target))
                             continue
                         pending = (target, time.monotonic() + 6)
                         logging.info('Stream Seek requested: %s', clock(target))
                     else:
                         action('Seek', Unit='REL_TIME', Target=clock(target))
                     resume = awaiting = 0
-                    notice = 'Запрошен переход на ' + clock(target)
+                    notice = tr('Requested seek to ') + clock(target)
                     entry = ''
                 poll = 0
             except ERRORS as error:
-                notice = f'Команда не выполнена — {error}'
+                notice = tr('Command failed — {}', error)
                 logging.warning('Control failed: %s', type(error).__name__)
 
 
@@ -296,4 +296,4 @@ def play(action, url, details):
                         bookmark.update(position, bookmark.total, 'STOPPED')
                 action('Stop')
         except ERRORS:
-            print('Телевизор не подтвердил остановку. Сервер завершает работу.')
+            print(tr('The TV did not confirm the stop request. Shutting down the server.'))

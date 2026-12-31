@@ -1,3 +1,4 @@
+from i18n import tr
 import configparser
 import re
 from dataclasses import dataclass
@@ -13,14 +14,14 @@ PROFILE_KEYS = {
 
 def device_path(path, target):
     if not re.fullmatch(r'[a-f0-9-]+|(?:[0-9]{1,3}\.){3}[0-9]{1,3}', target):
-        raise ValueError('Некорректный идентификатор устройства')
+        raise ValueError(tr('Invalid device ID'))
     return path.parent / 'devices' / (target + '.ini')
 
 
 def rate(value):
     match = re.fullmatch(r'([1-9][0-9]*)([kKmM]?)', value)
     if not match:
-        raise ValueError(f'Некорректный битрейт {value}. Примеры: 9000k, 16M')
+        raise ValueError(tr('Invalid bitrate {}. Examples: 9000k, 16M', value))
     return int(match[1]) * {'': 1, 'k': 1000, 'm': 1000000}[match[2].lower()]
 
 
@@ -85,19 +86,19 @@ def load(path=CONFIG):
                        rate(t.get('max_bitrate','16000k')), t.get('pixel_format','yuv420p').lower(),
                        cfg.getboolean('transcoding','hardware_acceleration',fallback=True))
         if enc.codec not in ('h264','hevc') or enc.pixel not in ('yuv420p','yuv420p10le'):
-            raise ValueError('Допустимы h264 или hevc и yuv420p или yuv420p10le')
+            raise ValueError(tr('Select h264 or hevc and yuv420p or yuv420p10le'))
         if enc.codec == 'h264' and enc.pixel != 'yuv420p':
-            raise ValueError('Для H.264 выбери yuv420p')
+            raise ValueError(tr('Select yuv420p for H.264'))
         if enc.maximum < enc.bitrate:
-            raise ValueError('max_bitrate должен быть не меньше video_bitrate')
+            raise ValueError(tr('max_bitrate must be at least video_bitrate'))
         a = cfg['audio'] if 'audio' in cfg else {}
         audio = Audio(a.get('mode','auto').lower(), a.get('codec','aac').lower(),
                       rate(a.get('bitrate','192k')), int(a.get('channels','2')))
         if audio.mode not in ('auto','encode') or audio.codec not in ('aac','ac3') or audio.channels not in (1,2,6):
-            raise ValueError('В [audio] допустимы auto/encode, aac/ac3 и 1, 2 или 6 каналов')
+            raise ValueError(tr('Use auto/encode, aac/ac3 and 1, 2 or 6 channels in [audio]'))
         if audio.codec == 'ac3' and audio.bitrate not in {n*1000 for n in
                 (32,40,48,56,64,80,96,112,128,160,192,224,256,320,384,448,512,576,640)}:
-            raise ValueError('Для AC3 укажи стандартный битрейт, например 192k или 448k')
+            raise ValueError(tr('Use a standard AC3 bitrate such as 192k or 448k'))
         return cfg, enc, audio
     except (OSError, configparser.Error, ValueError) as exc:
-        raise SystemExit(f'Проверь {path.name} — {exc}')
+        raise SystemExit(tr('Check {} — {}', path.name, exc))

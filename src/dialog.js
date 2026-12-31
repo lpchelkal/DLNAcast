@@ -1,7 +1,8 @@
 ObjC.import('AppKit')
 
 function run(args) {
-    const [mode, prompt, ...items] = args
+    const [mode, labels, prompt, ...items] = args
+    const buttons = JSON.parse(labels)
     const app = $.NSApplication.sharedApplication
     // osascript starts as a background process when launched from Terminal.
     app.setActivationPolicy($.NSApplicationActivationPolicyAccessory)
@@ -9,15 +10,6 @@ function run(args) {
     alert.messageText = 'DLNAcast'
     const next = mode === 'next'
     const resume = mode === 'resume'
-    const custom = {
-        devices: ['Выбрать', 'Отмена'],
-        profile: ['Применить', 'Настроить вручную', 'Отмена'],
-        edit: ['Далее', 'Отмена'],
-        retry: ['Повторить', 'Отмена'],
-        missing: ['Повторить', 'Найти другой', 'Отмена']
-    }
-    const buttons = custom[mode] || (resume ? ['Продолжить', 'С начала', 'Отмена']
-        : next ? ['Смотреть', 'Завершить'] : ['Далее', 'Отмена'])
     buttons.forEach(title => alert.addButtonWithTitle(title))
     alert.buttons.lastObject.keyEquivalent = '\u001b'
 
@@ -85,6 +77,6 @@ function run(args) {
     const index = alert.runModal - 1000
     if (editor) return index === 0 ? ObjC.unwrap(editor.string) : ''
     if (!single && !list) return index >= 0 && index < buttons.length - 1 ? index + 1 : 0
-    if (resume) return buttons[index] || 'Отмена'
+    if (resume) return index === 0 ? 'resume' : index === 1 ? 'restart' : 'cancel'
     return index === 0 ? (single ? 1 : Number(list.selectedRow) + 1) : 0
 }

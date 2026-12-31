@@ -1,3 +1,4 @@
+from i18n import tr
 import configparser
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
@@ -8,6 +9,7 @@ import socket
 import subprocess
 import time
 from pathlib import Path
+
 from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 import xml.etree.ElementTree as ET
@@ -34,7 +36,7 @@ def settings(path=CONFIG):
             result = subprocess.run(['/usr/sbin/ipconfig', 'getifaddr', interface],
                                     capture_output=True, text=True)
             if result.returncode or not result.stdout.strip():
-                raise SystemExit(f'У {interface} нет IPv4. Проверь подключение MacBook и interface в {path.name}.')
+                raise SystemExit(tr('{} has no IPv4 address. Check your MacBook connection and the interface setting in {}.', interface, path.name))
             interface = result.stdout.strip()
         if interface:
             ipaddress.IPv4Address(interface)
@@ -42,7 +44,7 @@ def settings(path=CONFIG):
             return None, target, interface
         return str(ipaddress.IPv4Address(target)), None, interface
     except (OSError, configparser.Error, KeyError, ValueError) as error:
-        raise SystemExit(f'Проверь {path.name} — нужен один target с IPv4 или UUID. {error}')
+        raise SystemExit(tr('Check {}. Specify one target using an IPv4 address or UUID. {}', path.name, error))
 
 @dataclass(frozen=True)
 class Renderer:
@@ -204,4 +206,4 @@ def discover(path=CONFIG):
             return tv.interface, tv.host, tv.control
     except OSError as exc:
         raise NotFound(str(exc)) from exc
-    raise NotFound(f'Телевизор {address or uid} не найден.')
+    raise NotFound(tr('TV {} not found.', address or uid))

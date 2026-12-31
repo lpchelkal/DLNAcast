@@ -1,9 +1,11 @@
 """Готовые копии для отложенного просмотра."""
+from i18n import tr
 from contextlib import contextmanager
 import fcntl
 import hashlib
 import os
 from pathlib import Path
+
 import re
 import shutil
 import tempfile
@@ -15,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1] / 'data' / 'cache'
 def quantity(value, units):
     match = re.fullmatch(r'([1-9]\d*)\s*([a-z]+)', value.lower())
     if not match or match[2] not in units:
-        raise ValueError(f'Некорректное значение {value}. Единицы: {", ".join(units)}')
+        raise ValueError(tr('Invalid value {}. Available units: {}', value, ', '.join(units)))
     return int(match[1]) * units[match[2]]
 
 
@@ -36,7 +38,7 @@ class Cache:
             self.ttl = quantity(cfg.get('cache', 'ttl', fallback='48h'),
                                 {'m': 60, 'h': 3600, 'd': 86400})
         except ValueError as exc:
-            raise SystemExit(f'Проверь [cache] в config.ini — {exc}')
+            raise SystemExit(tr('Check [cache] in config.ini — {}', exc))
         if self.enabled and self.root.exists():
             self.prune()
 
@@ -66,17 +68,17 @@ class Cache:
     def prepare(self, key, estimate, encode, current_key):
         self.root.mkdir(parents=True, exist_ok=True)
         if estimate > self.limit:
-            raise SystemExit('Ожидаемый размер копии превышает max_size в разделе [cache].')
+            raise SystemExit(tr('The estimated file size exceeds max_size in [cache].'))
         if estimate > shutil.disk_usage(self.root).free:
-            raise SystemExit('Недостаточно места для подготовки видео.')
+            raise SystemExit(tr('Not enough free space to prepare the video.'))
         with tempfile.TemporaryDirectory(dir=self.root, prefix='partial-') as folder:
             temp = Path(folder) / 'film.mp4'
             encode(temp)
             size = temp.stat().st_size
             if size == 0 or size > self.limit:
-                raise SystemExit('Копия пуста или превышает ограничение max_size.')
+                raise SystemExit(tr('The output file is empty or exceeds max_size.'))
             if current_key() != key:
-                raise SystemExit('Исходный файл изменился во время подготовки. Повторите запуск.')
+                raise SystemExit(tr('The source file changed during preparation. Please try again.'))
             self.prune(size)
             os.utime(temp, None)
             temp.replace(self.root / (key + '.mp4'))
@@ -91,7 +93,7 @@ def session_lock(cleaning):
         try:
             fcntl.flock(lock, mode | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise SystemExit('DLNAcast занят. Дождитесь окончания просмотра, подготовки или очистки.')
+            raise SystemExit(tr('DLNAcast is busy. Wait for playback, conversion or cleanup to finish.'))
         yield
 
 
@@ -127,4 +129,4 @@ def clean():
     for folder in owned:
         if not any(folder.iterdir()):
             folder.rmdir()
-    print(f'Удалено файлов: {count}. Объём: {size / 1_000_000:.2f} МБ.')
+    print(tr('Files removed: {}. Space freed: {:.2f} MB.', count, size / 1000000))

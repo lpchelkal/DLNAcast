@@ -1,3 +1,4 @@
+from i18n import tr
 import os
 import streaming
 import subtitles
@@ -10,15 +11,16 @@ from profile_config import load
 import subprocess
 from pathlib import Path
 
+
 BIN = Path(__file__).resolve().parents[1] / '.deps/imageio_ffmpeg/binaries'
 FF = next(BIN.glob('ffmpeg-*'), None)
-LANG = {'rus':'Русский','eng':'Английский','ukr':'Украинский','jpn':'Японский',
-        'fra':'Французский','fre':'Французский','spa':'Испанский','deu':'Немецкий',
-        'ger':'Немецкий','kor':'Корейский','und':'Язык не указан'}
+LANG = {'rus':tr('Russian'),'eng':tr('English'),'ukr':tr('Ukrainian'),'jpn':tr('Japanese'),
+        'fra':tr('French'),'fre':tr('French'),'spa':tr('Spanish'),'deu':tr('German'),
+        'ger':tr('German'),'kor':tr('Korean'),'und':tr('Unknown language')}
 
 def inspect_media(source):
     if not FF:
-        raise SystemExit('Не найден FFmpeg в папке DLNAcast/.deps')
+        raise SystemExit(tr('FFmpeg not found in DLNAcast/.deps'))
     probe = subprocess.run([FF,'-nostdin','-hide_banner','-protocol_whitelist','file',
                             '-i',source,'-map','0:a?','-t','0','-c','copy','-f','null','-'],
                            stderr=subprocess.PIPE, text=True, errors='replace')
@@ -37,15 +39,15 @@ def inspect_media(source):
         label = f'{len(result)+1}. ' + ' · '.join(p for p in parts if p)
         result[label] = (index, codec.lower(), channels[1] if channels else '')
     if not result and 'Video:' not in info:
-        raise SystemExit('Не удалось прочитать видео. Проверь, что файл скачан полностью.')
+        raise SystemExit(tr('Could not read the video. Check that the download is complete.'))
     return result, info, duration_seconds(info)
 
 NOTIFY = """on run argv
-    display notification (item 1 of argv) with title "DLNAcast" subtitle "Видео готово к просмотру"
+    display notification (item 1 of argv) with title "DLNAcast" subtitle (item 2 of argv)
 end run"""
 
 
-def choose(labels, prompt='Выберите аудиодорожку'):
+def choose(labels, prompt=tr('Choose an audio track')):
     n = int(dialog('choose', prompt, *labels))
     if not n:
         raise SystemExit(0)
@@ -56,18 +58,18 @@ def encode_file(source, target, filters, enc, audio, duration, *, subtitle=None,
     cmd = [FF, '-nostdin', '-loglevel', 'error', '-protocol_whitelist',
            'file', '-i', source, *subtitles.video_args(filters, subtitle, pixel=enc.pixel), *audio]
     if filters:
-        print(f'Готовлю копию {enc.codec.upper()} SDR, {enc.bitrate/1000:g} кбит/с.', flush=True)
+        print(tr('Preparing an {} SDR copy at {:g} kbps.', enc.codec.upper(), enc.bitrate / 1000), flush=True)
         if enc.hardware:
-            if run_ffmpeg([*cmd, *enc.arguments(True), target], duration, "Перекодирование", cwd=cwd) == 0:
+            if run_ffmpeg([*cmd, *enc.arguments(True), target], duration, tr('Converting'), cwd=cwd) == 0:
                 return target
-            print('Перехожу на программный кодировщик…', flush=True)
+            print(tr('Switching to software encoding…'), flush=True)
         cmd += ['-y', *enc.arguments(False)]
     else:
-        print('Готовлю копию без перекодирования видео…', flush=True)
+        print(tr('Preparing a copy without re-encoding the video…'), flush=True)
         cmd += ['-c:v', 'copy']
-    stage = "Перекодирование" if filters else "Подготовка"
+    stage = tr('Converting') if filters else tr('Preparing')
     if run_ffmpeg([*cmd, target], duration, stage, cwd=cwd):
-        raise SystemExit('Не удалось подготовить видео. Исходный файл сохранён.')
+        raise SystemExit(tr('Could not prepare the video. The original file is unchanged.'))
     return target
 
 
@@ -91,17 +93,17 @@ def prepare(source, folder, details):
         audio = mapping + args
         # Copied audio may start at the preceding video keyframe after input seeking.
         seek_audio = mapping + sound.arguments(codec, layout, allow_copy=False)
-        print('Выбрано:', selected, flush=True)
+        print(tr('Selected:'), selected, flush=True)
 
     captions = subtitles.embedded(info, LANG)
     label = details.get('subtitle')
     if captions and label not in captions and label != subtitles.OFF:
-        label = choose([subtitles.OFF, *captions], 'Выберите субтитры')
+        label = choose([subtitles.OFF, *captions], tr('Choose subtitles'))
     details['subtitle'] = label
     subtitle = captions.get(label)
     if subtitle:
         details['subtitle_label'] = label
-        print('Субтитры:', label, flush=True)
+        print(tr('Subtitles:'), label, flush=True)
         if subtitle.codec in subtitles.TEXT:
             link = Path(folder) / 'subtitle-source'
             if not link.is_symlink():
@@ -121,25 +123,25 @@ def prepare(source, folder, details):
 
         key = current_key()
         ready = cache.find(key)
-        direct = 'Без конвертации видео'
-        later = 'Перекодировать заранее'
+        direct = tr('Keep original video')
+        later = tr('Convert for later')
         if ready:
-            watch = 'Смотреть готовую копию'
-            if subtitle or choose([watch, direct], 'Для выбранной озвучки есть готовая копия.') == watch:
+            watch = tr('Play cached copy')
+            if subtitle or choose([watch, direct], tr('A cached copy is available for this audio track.')) == watch:
                 # Ссылка сохраняет файл на время просмотра даже при очистке кэша.
                 local = Path(folder) / 'cached.mp4'
                 os.link(ready, local)
-                details['mode'] = 'Готовая копия из кэша'
-                print('Использую готовую копию.', flush=True)
+                details['mode'] = tr('Cached copy')
+                print(tr('Using the cached copy.'), flush=True)
                 return local
             filters = None
         else:
-            actions = ['Перекодировать и смотреть']
+            actions = [tr('Convert and play')]
             try:
                 if cfg.getboolean('streaming', 'enabled', fallback=True):
                     actions.append(streaming.LABEL)
             except ValueError as exc:
-                raise SystemExit(f'Проверь [streaming] enabled — {exc}')
+                raise SystemExit(tr('Check enabled in [streaming] — {}', exc))
             if cache.enabled:
                 actions.insert(1, later)
             if not subtitle:
@@ -149,20 +151,20 @@ def prepare(source, folder, details):
                 live = streaming.Live(cfg, FF, source, folder, plan.filters, enc, audio,
                                       duration, cache, key, current_key, seek_audio=seek_audio, subtitle=subtitle)
                 details['live'] = live
-                details['mode'] = 'Потоковое перекодирование · MPEG-TS'
+                details['mode'] = tr('Live transcoding · MPEG-TS')
                 return live.path
             if choice == later:
                 estimate = (duration or 0) * (enc.bitrate + sound.bitrate) / 8
                 cache.prepare(key, estimate, encode, current_key)
-                print('Видео готово. Для просмотра снова выберите исходный файл и те же дорожки.')
-                subprocess.run(['/usr/bin/osascript', '-e', NOTIFY, source.name], check=False)
+                print(tr('Your video is ready. Select the original file and the same tracks to play it.'))
+                subprocess.run(['/usr/bin/osascript', '-e', NOTIFY, source.name, tr('Video ready to play')], check=False)
                 return None
             if choice == direct:
                 filters = None
 
     if not filters and len(options) < 2 and (copy_audio or 'audio' not in cfg):
         return source
-    details['mode'] = 'Видео перекодировано' if filters else 'Без перекодирования видео'
+    details['mode'] = tr('Converted video') if filters else tr('Original video stream')
     mp4 = filters or source.suffix.lower() in ('.mp4', '.mov', '.m4v')
     target = Path(folder) / ('film.mp4' if mp4 else 'film.mkv')
     return encode(target)

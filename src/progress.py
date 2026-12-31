@@ -1,4 +1,5 @@
 """Однострочный индикатор подготовки файла по данным FFmpeg."""
+from i18n import tr
 import re
 import shutil
 import subprocess
@@ -19,7 +20,7 @@ def render(position, duration, elapsed, done=False, stage=""):
     prefix = stage + '  ' if stage and width >= len(stage) + 35 else ''
     width -= len(prefix)
     if not duration:
-        label = 'Готово' if done else f'Обработано {int(position)//60}:{int(position)%60:02d}'
+        label = tr('Done') if done else tr('Processed {}:{:02d}', int(position) // 60, int(position) % 60)
         length = min(32, width - len(label) - 4)
         if length < 5:
             return prefix + label[:width]
@@ -29,10 +30,10 @@ def render(position, duration, elapsed, done=False, stage=""):
     percent = 100 if done else min(99, int(100 * position / duration))
     label = f'{percent:3d}%'
     if done:
-        label += '  Готово'
+        label += tr('  Done')
     elif 0 < position < duration and elapsed >= 2:
         left = round(elapsed * (duration - position) / position)
-        label += f'  Осталось ≈ {left//60}:{left%60:02d}'
+        label += tr('  Remaining ≈ {}:{:02d}', left // 60, left % 60)
     length = min(32, width - len(label) - 4)
     if length < 5:
         return label[:width]
@@ -67,7 +68,7 @@ def run_ffmpeg(cmd, duration, stage="", *, cwd=None):
                 if interactive:
                     update(done=True)
                 else:
-                    print('Подготовка завершена.', flush=True)
+                    print(tr('Preparation complete.'), flush=True)
             return status
         except KeyboardInterrupt:
             proc.terminate()

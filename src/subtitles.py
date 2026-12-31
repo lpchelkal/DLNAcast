@@ -1,8 +1,9 @@
 """Embedded subtitle discovery and FFmpeg video mapping."""
+from i18n import tr
 from dataclasses import dataclass
 import re
 
-OFF = 'Без субтитров'
+OFF = tr('No subtitles')
 TEXT = {'subrip': 'SRT', 'srt': 'SRT', 'ass': 'ASS', 'ssa': 'SSA',
         'mov_text': 'MP4 Text', 'webvtt': 'WebVTT', 'text': 'Text'}
 BITMAP = {'hdmv_pgs_subtitle': 'PGS', 'dvd_subtitle': 'DVD',
@@ -28,14 +29,14 @@ def embedded(info, languages):
         ordinal += 1  # The subtitles filter counts all subtitle streams, including bitmap tracks.
         kind = TEXT.get(codec) or BITMAP.get(codec)
         if not kind:
-            print(f'Пропускаю неподдерживаемые субтитры #{index} ({codec}).')
+            print(tr('Skipping unsupported subtitle track #{} ({}).', index, codec))
             continue
         title = re.search(r'(?im)^\s*title\s*:[ \t]*(.+)$', block)
         parts = [languages.get(lang or 'und', lang), title[1].strip() if title else '', kind]
         if '(forced)' in flags:
-            parts.append('Принудительные')
+            parts.append(tr('Forced'))
         if '(hearing impaired)' in flags:
-            parts.append('Для слабослышащих')
+            parts.append(tr('Hearing impaired'))
         label = f'{len(result)+1}. ' + ' · '.join(p for p in parts if p)
         result[label] = track
     return result

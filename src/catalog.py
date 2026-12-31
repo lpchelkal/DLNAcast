@@ -1,21 +1,22 @@
 """Offline TV recommendations and optional, data-only updates."""
+from i18n import tr
 import json
 import os
 from pathlib import Path
+
 import re
 import subprocess
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[1]
-BUNDLED = ROOT / 'config/profiles'
-DOWNLOAD = ROOT / 'data/profiles.json'
+BUNDLED = Path(__file__).resolve().parents[1] / 'config/profiles'
+DOWNLOAD = Path(__file__).resolve().parents[1] / 'data/profiles.json'
 REMOTE = 'https://raw.githubusercontent.com/lpchelkal/DLNAcast/main/config/profiles'
 BRANDS = ('lg', 'samsung')
 LIMIT = 2 * 1024 * 1024
 CONFIDENCE = {
-    'tested': 'проверено на устройстве',
-    'documented': 'по документации, DLNA не проверено',
-    'baseline': 'базовые параметры, DLNA не проверено',
+    'tested': tr('tested on the device'),
+    'documented': tr('based on specifications, DLNA untested'),
+    'baseline': tr('baseline settings, DLNA untested'),
 }
 # The catalogue selects from fixed presets rather than supplying encoder options.
 PRESETS = {
@@ -28,15 +29,15 @@ PRESETS = {
 
 def validate(data):
     if not isinstance(data, dict) or set(data) != set(BRANDS):
-        raise ValueError('Неполный комплект профилей')
+        raise ValueError(tr('Incomplete profile database'))
     versions = set()
     for brand, catalog in data.items():
         if not isinstance(catalog, dict) or catalog.get('brand') != brand:
-            raise ValueError(f'Неверный производитель в {brand}.json')
+            raise ValueError(tr('Unexpected manufacturer in {}.json', brand))
         version = catalog.get('version')
         groups = catalog.get('groups')
         if type(version) is not int or version < 1 or not isinstance(groups, list) or not groups:
-            raise ValueError(f'Ошибка структуры {brand}.json')
+            raise ValueError(tr('Invalid structure in {}.json', brand))
         versions.add(version)
         seen = set()
         for row in groups:
@@ -47,20 +48,20 @@ def validate(data):
                     or not isinstance(row.get('sources'), list) or not row['sources']
                     or not all(isinstance(s, str) and s.startswith('https://') for s in row['sources'])
                     or not isinstance(row.get('models'), list) or not row['models']):
-                raise ValueError(f'Некорректная запись в {brand}.json')
+                raise ValueError(tr('Invalid entry in {}.json', brand))
             for code in row['models']:
                 if (not isinstance(code, str) or not re.fullmatch('[A-Z0-9-]{4,32}', code)
                         or code in seen):
-                    raise ValueError(f'Некорректный или повторный код модели в {brand}.json')
+                    raise ValueError(tr('Invalid or duplicate model code in {}.json', brand))
                 seen.add(code)
     if len(versions) != 1:
-        raise ValueError('Версии файлов не совпадают')
+        raise ValueError(tr('Profile database versions do not match'))
     return versions.pop()
 
 
 def read_bounded(path):
     if path.stat().st_size > LIMIT:
-        raise ValueError('Файл профилей слишком большой')
+        raise ValueError(tr('Profile file is too large'))
     return json.loads(path.read_text(encoding='utf-8'))
 
 
@@ -73,7 +74,7 @@ def load():
             if validate(newer) > version:
                 return newer
         except (OSError, ValueError, TypeError, RecursionError):
-            print('Обновление повреждено. Используется встроенная база.')
+            print(tr('The update is damaged. Using the bundled database.'))
     return base
 
 
@@ -109,10 +110,10 @@ def fetch(brand):
         capture_output=True, timeout=20)
     if result.returncode:
         if b'404' in result.stderr:
-            raise ValueError(f'Файл {brand}.json не найден в ветке main на GitHub.')
-        raise ValueError(f'Не удалось скачать {brand}.json. {result.stderr.decode(errors="replace").strip()}')
+            raise ValueError(tr('Could not find {}.json on the main branch on GitHub.', brand))
+        raise ValueError(tr('Could not download {}.json. {}', brand, result.stderr.decode(errors='replace').strip()))
     if len(result.stdout) > LIMIT:
-        raise ValueError('Файл профилей слишком большой')
+        raise ValueError(tr('Profile file is too large'))
     return json.loads(result.stdout)
 
 
@@ -122,11 +123,11 @@ def update():
         incoming = {brand: fetch(brand) for brand in BRANDS}
         new = validate(incoming)
         if new <= version:
-            print(f'Новых профилей нет. Установлена версия {version}.')
+            print(tr('No updates available. Installed version is {}.', version))
             return
         raw = json.dumps(incoming, ensure_ascii=False).encode()
         if len(raw) > LIMIT:
-            raise ValueError('База профилей слишком большая')
+            raise ValueError(tr('Profile database is too large'))
         DOWNLOAD.parent.mkdir(exist_ok=True)
         tmp = tempfile.NamedTemporaryFile(dir=DOWNLOAD.parent, delete=False)
         try:
@@ -135,9 +136,9 @@ def update():
             os.replace(tmp.name, DOWNLOAD)
         finally:
             Path(tmp.name).unlink(missing_ok=True)
-        print(f'База обновлена до версии {new}. Для выбора рекомендаций запустите ./cast.sh --devices.')
+        print(tr('Updated profiles to version {}. Run ./cast.sh --devices to review recommendations.', new))
     except (OSError, ValueError, TypeError, RecursionError, subprocess.TimeoutExpired) as exc:
-        raise SystemExit(f'База не изменена. {exc}')
+        raise SystemExit(tr('Profile database unchanged. {}', exc))
 
 
 if __name__ == '__main__':

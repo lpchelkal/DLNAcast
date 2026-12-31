@@ -25,3 +25,6 @@ __pycache__/
 
 # Обновления встроенной базы профилей
 /data/profiles.json
+
+# Local interface language
+/config/language
