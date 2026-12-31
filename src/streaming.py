@@ -1,6 +1,7 @@
 """Experimental DLNA streaming from a growing MPEG-TS file."""
 import logging
 import ts_seek
+from subtitles import video_args
 import shutil
 import subprocess
 import threading
@@ -23,8 +24,9 @@ def npt_clock(seconds):
 
 
 class Live:
-    def __init__(self, cfg, ff, source, folder, filters, enc, audio, duration, cache, key, current_key, *, seek_audio=None):
+    def __init__(self, cfg, ff, source, folder, filters, enc, audio, duration, cache, key, current_key, *, seek_audio=None, subtitle=None):
         self.ff, self.source, self.filters = ff, source, filters
+        self.subtitle = subtitle
         self.path = Path(folder) / 'live.ts'
         self.enc, self.audio = enc, audio
         self.seek_audio = seek_audio if seek_audio is not None else audio
@@ -71,11 +73,11 @@ class Live:
                 args = args[:args.index('-tag:v')]
             cmd = [self.ff, '-y', '-nostdin', '-loglevel', 'error', '-nostats',
                    '-progress', 'pipe:1', '-protocol_whitelist', 'file',
-                   '-ss', str(offset), '-i', self.source, '-map', '0:V:0', *(self.seek_audio if offset else self.audio),
-                   '-vf', self.filters, *args, '-g', '48', '-flush_packets', '1',
+                   '-ss', str(offset), '-i', self.source, *video_args(self.filters, self.subtitle, offset, pixel=self.enc.pixel),
+                   *(self.seek_audio if offset else self.audio), *args, '-g', '48', '-flush_packets', '1',
                    '-mpegts_start_pid', '256', '-output_ts_offset', str(offset), '-muxdelay', '0', '-f', 'mpegts', self.path]
             logging.info('Start MPEG-TS at %ds, hardware=%s', offset, hardware)
-            self.process = subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True)
+            self.process = subprocess.Popen(cmd, cwd=self.path.parent, stdout=subprocess.PIPE, text=True)
             self.reader = threading.Thread(target=self._read_progress, args=(self.process,), daemon=True)
             self.reader.start()
             start = time.monotonic()

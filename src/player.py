@@ -36,7 +36,8 @@ def draw(win, details, state, pos, total, entry, notice):
     rows = [('DLNAcast   /   ' + details['tv'], bold),
             (details['file'], bold)]
     if height >= 13:
-        rows += [(details['video'], 0), (details['audio'], 0), (details['mode'], 0), ('', 0)]
+        caption = 'Субтитры   ' + details['subtitle_label'] if details.get('subtitle_label') else ''
+        rows += [(details['video'], 0), (details['audio'], 0), (details['mode'], 0), (caption, 0)]
     rows.append((STATES.get(state, state), accent | bold))
     if total and pos is not None:
         fraction = min(1, pos / total)

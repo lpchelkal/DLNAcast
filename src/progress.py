@@ -40,7 +40,7 @@ def render(position, duration, elapsed, done=False, stage=""):
     return prefix + '[' + '█' * filled + '░' * (length - filled) + ']  ' + label
 
 
-def run_ffmpeg(cmd, duration, stage=""):
+def run_ffmpeg(cmd, duration, stage="", *, cwd=None):
     interactive = sys.stdout.isatty()
     start = time.monotonic()
     position = 0.0
@@ -51,7 +51,7 @@ def run_ffmpeg(cmd, duration, stage=""):
 
     # FFmpeg пишет прогресс в stdout, а ошибки по-прежнему выводит в stderr.
     with subprocess.Popen([cmd[0], '-nostats', '-progress', 'pipe:1', *cmd[1:]],
-                          stdout=subprocess.PIPE, text=True, errors='replace') as proc:
+                          cwd=cwd, stdout=subprocess.PIPE, text=True, errors='replace') as proc:
         try:
             if interactive:
                 update()

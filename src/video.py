@@ -10,17 +10,19 @@ class Conversion:
     warning: str
 
 
-def conversion(info, cfg, enc):
+def conversion(info, cfg, enc, *, subtitles=False):
     try:
-        if 'video' not in cfg or not cfg['video'].getboolean('enabled', True):
+        check = 'video' in cfg and cfg['video'].getboolean('enabled', True)
+        if not check and not subtitles:
             return None
-        profile = cfg['video']
-        width, height = int(profile['max_width']), int(profile['max_height'])
-        hdr = profile.getboolean('hdr', False)
-        codecs = profile['codecs'].lower().replace(',', ' ').split()
-        formats = profile['pixel_formats'].lower().replace(',', ' ').split()
-        if min(width, height) < 2 or enc.codec not in codecs or enc.pixel not in formats:
-            raise ValueError(f'Нужны размеры от 2 пикселей и поддержка {enc.codec}, {enc.pixel}')
+        if check:
+            profile = cfg['video']
+            width, height = int(profile['max_width']), int(profile['max_height'])
+            hdr = profile.getboolean('hdr', False)
+            codecs = profile['codecs'].lower().replace(',', ' ').split()
+            formats = profile['pixel_formats'].lower().replace(',', ' ').split()
+            if min(width, height) < 2 or enc.codec not in codecs or enc.pixel not in formats:
+                raise ValueError(f'Нужны размеры от 2 пикселей и поддержка {enc.codec}, {enc.pixel}')
     except (OSError, configparser.Error, KeyError, ValueError) as exc:
         raise SystemExit(f'Проверь [video] в config.ini — {exc}')
 
@@ -33,15 +35,18 @@ def conversion(info, cfg, enc):
     w, h = map(int, size.groups())
     is_hdr = 'smpte2084' in line or 'arib-std-b67' in line
     reasons = []
-    if w > width or h > height:
-        reasons.append(f'Размер кадра {w}×{h} превышает предел {width}×{height}.')
-    if codec not in codecs:
-        reasons.append(f'Кодек {codec.upper()} отсутствует в профиле.')
-    if pixel not in formats:
-        reasons.append(f'Формат пикселей {pixel} отсутствует в профиле.')
-    if is_hdr and not hdr:
-        reasons.append('Профиль не поддерживает HDR.')
-    if not reasons:
+    if check:
+        if w > width or h > height:
+            reasons.append(f'Размер кадра {w}×{h} превышает предел {width}×{height}.')
+        if codec not in codecs:
+            reasons.append(f'Кодек {codec.upper()} отсутствует в профиле.')
+        if pixel not in formats:
+            reasons.append(f'Формат пикселей {pixel} отсутствует в профиле.')
+        if is_hdr and not hdr:
+            reasons.append('Профиль не поддерживает HDR.')
+    else:
+        width, height = w, h
+    if not reasons and not subtitles:
         return None
 
     ratio = min(1, width / w, height / h)
@@ -54,9 +59,12 @@ def conversion(info, cfg, enc):
                     'zscale=transfer=bt709:matrix=bt709:range=limited:dither=error_diffusion']
     filters.append('format=' + enc.pixel)
     output = f'{out_w}×{out_h}, {enc.codec.upper()}, {enc.pixel}, SDR'
-    warning = ('Видео может не воспроизводиться на телевизоре.\n\n'
-               + '\n'.join('• ' + reason for reason in reasons)
-               + f'\n\nПосле конвертации — {output}.'
-               + '\nПодготовка всей записи может занять десятки минут.'
-               + '\nНастройки звука применяются во всех режимах.')
+    warning = ('Субтитры будут встроены в изображение. Для этого нужно перекодировать видео.'
+               if subtitles else 'Видео может не воспроизводиться на телевизоре.')
+    if reasons:
+        warning += '\n\n' + '\n'.join('• ' + reason for reason in reasons)
+    warning += f'\n\nПосле конвертации — {output}.'
+    warning += '\nПодготовка всей записи может занять десятки минут.'
+    if not subtitles:
+        warning += '\nНастройки звука применяются во всех режимах.'
     return Conversion(','.join(filters), warning)
