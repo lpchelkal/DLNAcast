@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "brand": "samsung",
+  "groups": [
+    {
+      "year": 2012,
+      "models": ["ES7000", "ES8000"],
+      "preset": "fhd",
+      "confidence": "baseline",
+      "sources": [
+        "https://developer.samsung.com/smarttv/develop/specifications/tv-model-groups.html"
+      ]
+    },
+    {
+      "year": 2013,
+      "models": ["F5500", "F6400", "F6500", "F7000", "F8000"],
+      "preset": "fhd",
+      "confidence": "baseline",
+      "sources": [
+        "https://developer.samsung.com/smarttv/develop/specifications/tv-model-groups.html"
+      ]
+    },
+    {
+      "year": 2014,
+      "models": ["H5500", "H6400", "H6500", "H7000", "H8000"],
+      "preset": "fhd",
+      "confidence": "baseline",
+      "sources": [
+        "https://developer.samsung.com/smarttv/develop/specifications/tv-model-groups.html"
+      ]
+    },
+    {
+      "year": 2015,
+      "models": ["JU6000", "JU6400", "JU6500", "JU7000", "JU7500", "JS8500", "JS9000"],
+      "preset": "uhd10",
+      "confidence": "documented",
+      "sources": [
+        "https://developer.samsung.com/smarttv/develop/specifications/tv-model-groups.html",
+        "https://developer.samsung.com/smarttv/develop/specifications/media-specifications/2015-tv-video-specifications.html"
+      ]
+    },
+    {
+      "year": 2016,
+      "models": ["KU6000", "KU6300", "KU6400", "KU6500", "KS7000", "KS8000", "KS9000"],
+      "preset": "uhd10",
+      "confidence": "documented",
+      "sources": [
+        "https://developer.samsung.com/smarttv/develop/specifications/tv-model-groups.html",
+        "https://developer.samsung.com/smarttv/develop/specifications/media-specifications/2016-tv-video-specifications.html"
+      ]
+    },
+    {
+      "year": 2017,
+      "models": ["MU6000", "MU6100", "MU6300", "MU6400", "MU6500", "MU7000", "MU8000", "MU9000"],
+      "preset": "uhd10",
+      "confidence": "documented",
+      "sources": [
+        "https://developer.samsung.com/smarttv/develop/specifications/tv-model-groups.html",
+        "https://developer.samsung.com/smarttv/develop/specifications/media-specifications/2017-tv-video-specifications.html"
+      ]
+    },
+    {
+      "year": 2018,
+      "models": ["NU7050", "NU7100", "NU7120", "NU7300", "NU7400", "NU7450", "NU7500", "NU8000", "NU8500"],
+      "preset": "uhd10",
+      "confidence": "documented",
+      "sources": [
+        "https://developer.samsung.com/smarttv/develop/specifications/tv-model-groups.html",
+        "https://developer.samsung.com/smarttv/develop/specifications/media-specifications/2018-tv-video-specifications.html"
+      ]
+    },
+    {
+      "year": 2019,
+      "models": ["RU6900", "RU7100", "RU7300", "RU7400", "RU7470", "RU8000"],
+      "preset": "uhd10",
+      "confidence": "documented",
+      "sources": [
+        "https://developer.samsung.com/smarttv/develop/specifications/tv-model-groups.html",
+        "https://developer.samsung.com/smarttv/develop/specifications/media-specifications/2019-tv-video-specifications.html"
+      ]
+    },
+    {
+      "year": 2020,
+      "models": ["TU7000", "TU7090", "TU8000", "TU8200", "TU8300", "TU8500"],
+      "preset": "uhd10",
+      "confidence": "documented",
+      "sources": [
+        "https://developer.samsung.com/smarttv/develop/specifications/tv-model-groups.html",
+        "https://developer.samsung.com/smarttv/develop/specifications/media-specifications/2020-tv-video-specifications.html"
+      ]
+    },
+    {
+      "year": 2021,
+      "models": ["AU7000", "AU7500", "AU7700", "AU8000", "AU9000"],
+      "preset": "uhd10",
+      "confidence": "documented",
+      "sources": [
+        "https://developer.samsung.com/smarttv/develop/specifications/tv-model-groups.html",
+        "https://developer.samsung.com/smarttv/develop/specifications/media-specifications/2021-tv-video-specifications.html"
+      ]
+    },
+    {
+      "year": 2022,
+      "models": ["BU7000", "BU8000"],
+      "preset": "uhd10",
+      "confidence": "documented",
+      "sources": [
+        "https://developer.samsung.com/smarttv/develop/specifications/tv-model-groups.html",
+        "https://developer.samsung.com/smarttv/develop/specifications/media-specifications/2022-tv-video-specifications.html"
+      ]
+    },
+    {
+      "year": 2023,
+      "models": ["CU7000", "CU8000"],
+      "preset": "uhd10",
+      "confidence": "documented",
+      "sources": [
+        "https://developer.samsung.com/smarttv/develop/specifications/tv-model-groups.html",
+        "https://developer.samsung.com/smarttv/develop/specifications/media-specifications/2023-tv-video-specifications.html"
+      ]
+    },
+    {
+      "year": 2024,
+      "models": ["DU7000", "DU7700", "DU8000", "DU9000"],
+      "preset": "uhd10",
+      "confidence": "documented",
+      "sources": [
+        "https://developer.samsung.com/smarttv/develop/specifications/tv-model-groups.html",
+        "https://developer.samsung.com/smarttv/develop/specifications/media-specifications/2024-tv-video-specifications.html"
+      ]
+    }
+  ]
+}

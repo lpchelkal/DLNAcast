@@ -1,0 +1,211 @@
+{
+  "version": 1,
+  "brand": "lg",
+  "groups": [
+    {
+      "year": 2012,
+      "models": ["42LM620T"],
+      "preset": "fhd",
+      "confidence": "baseline",
+      "sources": [
+        "https://www.lg.com/ru/televisions/lg-42LM620T-3d-smart-tv-televisions"
+      ]
+    },
+    {
+      "year": 2013,
+      "models": ["42LA690V", "42LA690V-ZB"],
+      "preset": "fhd",
+      "confidence": "tested",
+      "sources": [
+        "https://www.lg.com/ru/televisions/lg-42LA690V-lcd-led-televisions"
+      ]
+    },
+    {
+      "year": 2014,
+      "models": ["42LB650V"],
+      "preset": "fhd",
+      "confidence": "baseline",
+      "sources": [
+        "https://www.lg.com/it/tv-soundbar/led-tvs/42lb650v/"
+      ]
+    },
+    {
+      "year": 2015,
+      "models": ["42LF650V"],
+      "preset": "fhd",
+      "confidence": "baseline",
+      "sources": [
+        "https://www.lg.com/ru/televisions/lg-42LF650V"
+      ]
+    },
+    {
+      "year": 2018,
+      "models": ["UK6200PLA", "43UK6200PLA", "49UK6200PLA", "55UK6200PLA", "60UK6200PLA"],
+      "preset": "uhd10-hdr10",
+      "confidence": "documented",
+      "sources": [
+        "https://www.lg.com/uk/tvs/ultra-hd-4k-tvs/43uk6200pla/",
+        "https://www.lg.com/uk/tvs/ultra-hd-4k-tvs/49uk6200pla/",
+        "https://www.lg.com/uk/tvs/ultra-hd-4k-tvs/55uk6200pla/",
+        "https://www.lg.com/uk/tvs/ultra-hd-4k-tvs/60uk6200pla/",
+        "https://webostv.developer.lge.com/develop/specifications/video-audio-40"
+      ]
+    },
+    {
+      "year": 2015,
+      "models": ["49UF850V"],
+      "preset": "uhd",
+      "confidence": "documented",
+      "sources": [
+        "https://www.lg.com/uk/tvs-soundbars/smart-tvs/49uf850v/"
+      ]
+    },
+    {
+      "year": 2016,
+      "models": ["49UH650V"],
+      "preset": "uhd10",
+      "confidence": "documented",
+      "sources": [
+        "https://www.lg.com/uk/tvs-soundbars/smart-tvs/49uh650v/",
+        "https://webostv.developer.lge.com/develop/specifications/video-audio-30"
+      ]
+    },
+    {
+      "year": 2017,
+      "models": ["49UJ701V"],
+      "preset": "uhd10-hdr10",
+      "confidence": "documented",
+      "sources": [
+        "https://www.lg.com/uk/tvs/ultra-hd-4k-tvs/49uj701v/",
+        "https://webostv.developer.lge.com/develop/specifications/video-audio-35"
+      ]
+    },
+    {
+      "year": 2018,
+      "models": ["43UK6300PLB"],
+      "preset": "uhd10-hdr10",
+      "confidence": "documented",
+      "sources": [
+        "https://www.lg.com/uk/tvs-soundbars/4k-uhd-tvs/43uk6300plb/",
+        "https://webostv.developer.lge.com/develop/specifications/video-audio-40"
+      ]
+    },
+    {
+      "year": 2018,
+      "models": ["OLED55B8SLC"],
+      "preset": "uhd10-hdr10",
+      "confidence": "documented",
+      "sources": [
+        "https://www.lg.com/uk/tvs/oled-tv/oled55b8slc/",
+        "https://webostv.developer.lge.com/develop/specifications/video-audio-40"
+      ]
+    },
+    {
+      "year": 2019,
+      "models": ["43UM7100PLB"],
+      "preset": "uhd10-hdr10",
+      "confidence": "documented",
+      "sources": [
+        "https://www.lg.com/uk/tvs/smart-tv/43um7100plb/",
+        "https://webostv.developer.lge.com/develop/specifications/video-audio-45"
+      ]
+    },
+    {
+      "year": 2019,
+      "models": ["OLED55C9PLA"],
+      "preset": "uhd10-hdr10",
+      "confidence": "documented",
+      "sources": [
+        "https://www.lg.com/uk/tvs/smart-tv/oled55c9pla/",
+        "https://webostv.developer.lge.com/develop/specifications/video-audio-45"
+      ]
+    },
+    {
+      "year": 2020,
+      "models": ["55UN73006LA"],
+      "preset": "uhd10-hdr10",
+      "confidence": "documented",
+      "sources": [
+        "https://www.lg.com/uk/tvs/ultra-hd-4k-tvs/55un73006la/"
+      ]
+    },
+    {
+      "year": 2020,
+      "models": ["55UN71006LB"],
+      "preset": "uhd10-hdr10",
+      "confidence": "documented",
+      "sources": [
+        "https://www.lg.com/uk/tvs/ultra-hd-4k-tvs/55un71006lb/"
+      ]
+    },
+    {
+      "year": 2020,
+      "models": ["OLED55CX5LB"],
+      "preset": "uhd10-hdr10",
+      "confidence": "documented",
+      "sources": [
+        "https://www.lg.com/uk/tvs/oled-tv/oled55cx5lb/"
+      ]
+    },
+    {
+      "year": 2021,
+      "models": ["OLED55C14LB"],
+      "preset": "uhd10-hdr10",
+      "confidence": "documented",
+      "sources": [
+        "https://www.lg.com/uk/tvs/smart-tv/oled55c14lb/",
+        "https://webostv.developer.lge.com/develop/specifications/video-audio-60"
+      ]
+    },
+    {
+      "year": 2022,
+      "models": ["55UQ75006LF"],
+      "preset": "uhd10-hdr10",
+      "confidence": "documented",
+      "sources": [
+        "https://www.lg.com/uk/tvs-soundbars/4k-uhd-tvs/55uq75006lf/",
+        "https://webostv.developer.lge.com/develop/specifications/video-audio-220"
+      ]
+    },
+    {
+      "year": 2022,
+      "models": ["OLED55C24LA"],
+      "preset": "uhd10-hdr10",
+      "confidence": "documented",
+      "sources": [
+        "https://www.lg.com/uk/tvs/oled-evo-tvs/oled55c24la/",
+        "https://webostv.developer.lge.com/develop/specifications/video-audio-220"
+      ]
+    },
+    {
+      "year": 2023,
+      "models": ["55UR78006LK"],
+      "preset": "uhd10-hdr10",
+      "confidence": "documented",
+      "sources": [
+        "https://www.lg.com/uk/tvs-soundbars/smart-tvs/55ur78006lk/",
+        "https://webostv.developer.lge.com/develop/specifications/video-audio-230"
+      ]
+    },
+    {
+      "year": 2023,
+      "models": ["OLED55C34LA"],
+      "preset": "uhd10-hdr10",
+      "confidence": "documented",
+      "sources": [
+        "https://www.lg.com/uk/tvs-soundbars/oled/oled55c34la/",
+        "https://webostv.developer.lge.com/develop/specifications/video-audio-230"
+      ]
+    },
+    {
+      "year": 2024,
+      "models": ["OLED55C44LA"],
+      "preset": "uhd10-hdr10",
+      "confidence": "documented",
+      "sources": [
+        "https://www.lg.com/uk/tvs-soundbars/oled-evo/oled55c44la/",
+        "https://webostv.developer.lge.com/develop/specifications/video-audio-240"
+      ]
+    }
+  ]
+}
