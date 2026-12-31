@@ -19,3 +19,6 @@ __pycache__/
 /data/cache/
 
 /data/.session.lock
+
+# Локальные профили телевизоров
+/config/devices/

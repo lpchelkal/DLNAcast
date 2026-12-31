@@ -75,7 +75,10 @@ def prepare(source, folder, details):
     cfg, enc, sound = load()
     cache = Cache(cfg)
     options, plan, duration = inspect_media(source, cfg, enc)
-    selected = choose(list(options)) if len(options) > 1 else next(iter(options), None)
+    selected = details.get('selected')
+    if selected not in options:
+        selected = choose(list(options)) if len(options) > 1 else next(iter(options), None)
+    details['selected'] = selected
     audio = seek_audio = []
     index = None
     copy_audio = True

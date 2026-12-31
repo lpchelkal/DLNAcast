@@ -13,7 +13,9 @@ from urllib.request import Request
 from xml.sax.saxutils import escape
 import xml.etree.ElementTree as ET
 
-from connection import discover, service, http
+from connection import discover, service, http, NotFound
+from dialogs import dialog
+from devices import setup
 
 def send_action(control_url, name,**args):
     fields=''.join(f'<{k}>{escape(v)}</{k}>' for k,v in args.items())
@@ -92,12 +94,27 @@ def stream(source, workspace, bookmark):
     details = {'file': source.name, 'mode': 'Прямая передача',
                'bookmark': bookmark}
     file = tracks.prepare(source, workspace, details)
-    if file is None:
+    while file is not None:
+        try:
+            ip, tv, control_url = discover()
+            break
+        except NotFound as exc:
+            choice = dialog('missing', f'{exc} Проверьте питание телевизора и подключение к сети.')
+            if choice == '1':
+                continue
+            if choice != '2' or not setup():
+                return False
+            # Re-evaluate the video for the new device without asking for the track again.
+            if file != source and file.parent == Path(workspace):
+                file.unlink(missing_ok=True)
+            details.pop('live', None)
+            details['mode'] = 'Прямая передача'
+            file = tracks.prepare(source, workspace, details)
+    else:
         return False
     live = details.get('live')
     if not live:
         details['resume'] = bookmark.ask()
-    ip,tv,control_url=discover()
     details['tv'] = tv
     action = partial(send_action, control_url)
     log_dir = Path(__file__).resolve().parents[1] / 'logs'
@@ -165,6 +182,9 @@ def main(source):
 
 
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--devices']:
+        setup()
+        sys.exit(0)
     cleaning = sys.argv[1:] == ['--clean']
     with media_cache.session_lock(cleaning):
         if cleaning:

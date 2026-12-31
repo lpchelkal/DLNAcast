@@ -4,6 +4,19 @@ from dataclasses import dataclass
 from connection import CONFIG
 
 
+PROFILE_KEYS = {
+    'video': ('max_width', 'max_height', 'codecs', 'pixel_formats', 'hdr'),
+    'transcoding': ('video_codec', 'pixel_format'),
+    'audio': ('codec', 'channels'),
+}
+
+
+def device_path(path, target):
+    if not re.fullmatch(r'[a-f0-9-]+|(?:[0-9]{1,3}\.){3}[0-9]{1,3}', target):
+        raise ValueError('Некорректный идентификатор устройства')
+    return path.parent / 'devices' / (target + '.ini')
+
+
 def rate(value):
     match = re.fullmatch(r'([1-9][0-9]*)([kKmM]?)', value)
     if not match:
@@ -55,6 +68,18 @@ def load(path=CONFIG):
     try:
         with path.open(encoding='utf-8-sig') as f:
             cfg.read_file(f)
+        target = cfg.get('tv', 'target', fallback='').lower().removeprefix('uuid:')
+        profile = device_path(path, target) if target else None
+        if profile and profile.is_file():
+            device = configparser.ConfigParser(interpolation=None)
+            with profile.open(encoding='utf-8-sig') as f:
+                device.read_file(f)
+            for section, keys in PROFILE_KEYS.items():
+                if section not in cfg:
+                    cfg.add_section(section)
+                for key in keys:
+                    if device.has_option(section, key):
+                        cfg[section][key] = device[section][key]
         t = cfg['transcoding'] if 'transcoding' in cfg else {}
         enc = Encoding(t.get('video_codec','h264').lower(), rate(t.get('video_bitrate','9000k')),
                        rate(t.get('max_bitrate','16000k')), t.get('pixel_format','yuv420p').lower(),

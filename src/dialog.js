@@ -9,8 +9,15 @@ function run(args) {
     alert.messageText = 'DLNAcast'
     const next = mode === 'next'
     const resume = mode === 'resume'
-    const buttons = resume ? ['Продолжить', 'С начала', 'Отмена']
-        : next ? ['Смотреть', 'Завершить'] : ['Далее', 'Отмена']
+    const custom = {
+        devices: ['Выбрать', 'Отмена'],
+        profile: ['Применить', 'Настроить вручную', 'Отмена'],
+        edit: ['Далее', 'Отмена'],
+        retry: ['Повторить', 'Отмена'],
+        missing: ['Повторить', 'Найти другой', 'Отмена']
+    }
+    const buttons = custom[mode] || (resume ? ['Продолжить', 'С начала', 'Отмена']
+        : next ? ['Смотреть', 'Завершить'] : ['Далее', 'Отмена'])
     buttons.forEach(title => alert.addButtonWithTitle(title))
     alert.buttons.lastObject.keyEquivalent = '\u001b'
 
@@ -20,8 +27,22 @@ function run(args) {
     const bounds = $.NSMakeRect(0, 0, width, 10000)
     const height = Math.ceil(label.cell.cellSizeForBounds(bounds).height) + 6
     const panel = $.NSView.alloc.initWithFrame($.NSMakeRect(0, 0, width, height))
-    let list, bottom = 0
-    if (!single) {
+    let list, editor, bottom = 0
+    if (mode === 'edit') {
+        const rect = $.NSMakeRect(0, 0, width, 245)
+        const scroll = $.NSScrollView.alloc.initWithFrame(rect)
+        editor = $.NSTextView.alloc.initWithFrame(rect)
+        editor.richText = false
+        editor.automaticQuoteSubstitutionEnabled = false
+        editor.automaticDashSubstitutionEnabled = false
+        editor.font = $.NSFont.userFixedPitchFontOfSize(13)
+        editor.string = items[0]
+        scroll.hasVerticalScroller = true
+        scroll.documentView = editor
+        panel.addSubview(scroll)
+        bottom = 255
+        panel.setFrameSize($.NSMakeSize(width, height + bottom))
+    } else if (!single && items.length) {
         const cell = $.NSButtonCell.alloc.init
         cell.setButtonType($.NSRadioButton)
         cell.wraps = true
@@ -62,6 +83,8 @@ function run(args) {
     win.center
     win.makeKeyAndOrderFront(null)
     const index = alert.runModal - 1000
+    if (editor) return index === 0 ? ObjC.unwrap(editor.string) : ''
+    if (!single && !list) return index >= 0 && index < buttons.length - 1 ? index + 1 : 0
     if (resume) return buttons[index] || 'Отмена'
     return index === 0 ? (single ? 1 : Number(list.selectedRow) + 1) : 0
 }
