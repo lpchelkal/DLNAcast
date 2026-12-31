@@ -4,8 +4,8 @@ from pathlib import Path
 import subprocess
 import sys
 
-from dialogs import dialog
-from i18n import LANGUAGE, save_language, tr
+from ui.dialogs import dialog
+from ui.i18n import LANGUAGE, save_language, tr
 
 
 def usage(stream):
@@ -30,7 +30,7 @@ def main(args):
         usage(sys.stdout)
         return 0
     if args == ['--update-profiles']:
-        from catalog import update
+        from dlna.catalog import update
         update()
         return 0
     if args == ['--clean']:
@@ -52,7 +52,7 @@ def main(args):
         # Reload translated labels before continuing the first run.
         os.execl(sys.executable, sys.executable, __file__, *args)
     if args == ['--devices'] or not Path('config/config.ini').is_file():
-        from devices import setup
+        from dlna.devices import setup
         if not setup() or args:
             return 0
     script = """on run argv

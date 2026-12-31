@@ -1,5 +1,5 @@
 """Embedded subtitle discovery and FFmpeg video mapping."""
-from i18n import tr
+from ui.i18n import tr
 from dataclasses import dataclass
 import re
 

@@ -1,8 +1,8 @@
-from i18n import tr
+from ui.i18n import tr
 import configparser
 import re
 from dataclasses import dataclass
-from connection import CONFIG
+from dlna.connection import CONFIG
 
 
 PROFILE_KEYS = {

@@ -1,5 +1,5 @@
 """Однострочный индикатор подготовки файла по данным FFmpeg."""
-from i18n import tr
+from ui.i18n import tr
 import re
 import shutil
 import subprocess

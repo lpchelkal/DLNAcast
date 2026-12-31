@@ -1,10 +1,10 @@
 """Language preference shared by the launcher and playback processes."""
 import json
 from pathlib import Path
-
+from paths import PROJECT_ROOT
 import tempfile
 
-PREFERENCE = Path(__file__).resolve().parents[1] / 'config/language'
+PREFERENCE = PROJECT_ROOT / 'config/language'
 
 
 def saved_language():

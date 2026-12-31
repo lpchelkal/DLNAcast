@@ -1,28 +1,28 @@
-from i18n import tr
+from ui.i18n import tr
 import logging
 import errno
 import socket
 import time
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
-import player
-import streaming
-import history
-import media_cache
-import tracks
+from playback import player
+from playback import streaming
+from playback import history
+from media import media_cache
+from media import tracks
 import tempfile
 from functools import partial
 import sys, secrets, threading, re, subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-
+from paths import PROJECT_ROOT
 from urllib.request import Request
 from xml.sax.saxutils import escape
 import xml.etree.ElementTree as ET
 
-from connection import discover, service, http, NotFound
-from dialogs import dialog
-from devices import setup
+from dlna.connection import discover, service, http, NotFound
+from ui.dialogs import dialog
+from dlna.devices import setup
 
 def send_action(control_url, name,**args):
     fields=''.join(f'<{k}>{escape(v)}</{k}>' for k,v in args.items())
@@ -124,7 +124,7 @@ def stream(source, workspace, bookmark):
         details['resume'] = bookmark.ask()
     details['tv'] = tv
     action = partial(send_action, control_url)
-    log_dir = Path(__file__).resolve().parents[1] / 'logs'
+    log_dir = PROJECT_ROOT / 'logs'
     log_dir.mkdir(exist_ok=True)
     logging.basicConfig(filename=log_dir / 'playback.log', filemode='w', force=True,
                         format='%(asctime)s %(message)s', level=logging.INFO)

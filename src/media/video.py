@@ -1,5 +1,5 @@
 """Подбор параметров FFmpeg для профиля телевизора."""
-from i18n import tr
+from ui.i18n import tr
 import configparser
 import re
 from dataclasses import dataclass

@@ -1,4 +1,4 @@
-from i18n import tr
+from ui.i18n import tr
 import configparser
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
@@ -9,12 +9,12 @@ import socket
 import subprocess
 import time
 from pathlib import Path
-
+from paths import PROJECT_ROOT
 from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 import xml.etree.ElementTree as ET
 
-CONFIG = Path(__file__).resolve().parents[1] / 'config/config.ini'
+CONFIG = PROJECT_ROOT / 'config/config.ini'
 service = 'urn:schemas-upnp-org:service:AVTransport:1'
 group = ('239.255.255.250', 1900)
 

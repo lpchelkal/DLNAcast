@@ -1,17 +1,17 @@
 """Готовые копии для отложенного просмотра."""
-from i18n import tr
+from ui.i18n import tr
 from contextlib import contextmanager
 import fcntl
 import hashlib
 import os
 from pathlib import Path
-
+from paths import PROJECT_ROOT
 import re
 import shutil
 import tempfile
 import time
 
-ROOT = Path(__file__).resolve().parents[1] / 'data' / 'cache'
+ROOT = PROJECT_ROOT / 'data' / 'cache'
 
 
 def quantity(value, units):

@@ -1,6 +1,6 @@
 """Interactive discovery and per-renderer configuration."""
-from i18n import tr
-import catalog
+from ui.i18n import tr
+from dlna import catalog
 import configparser
 import io
 import os
@@ -9,9 +9,9 @@ import tempfile
 import subprocess
 from pathlib import Path
 
-from connection import CONFIG, capabilities, scan, settings
-from dialogs import dialog
-from profile_config import device_path, load, PROFILE_KEYS
+from dlna.connection import CONFIG, capabilities, scan, settings
+from ui.dialogs import dialog
+from dlna.profile_config import device_path, load, PROFILE_KEYS
 
 
 def recommend(tv, sink):

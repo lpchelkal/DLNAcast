@@ -1,15 +1,15 @@
 """Локальные отметки просмотра и переход между сериями."""
-from i18n import tr
+from ui.i18n import tr
 import hashlib
 import logging
 from pathlib import Path
-
+from paths import PROJECT_ROOT
 import re
-from dialogs import dialog
+from ui.dialogs import dialog
 import tempfile
 import time
 
-DIRECTORY = Path(__file__).resolve().parents[1] / 'data' / 'history'
+DIRECTORY = PROJECT_ROOT / 'data' / 'history'
 EPISODE = re.compile(r'(?i)(.*?)(?:s(\d{1,3})[ ._-]*e|(\d{1,3})x)(\d{1,4})(?!\d)')
 
 

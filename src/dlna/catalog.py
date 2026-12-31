@@ -1,15 +1,15 @@
 """Offline TV recommendations and optional, data-only updates."""
-from i18n import tr
+from ui.i18n import tr
 import json
 import os
 from pathlib import Path
-
+from paths import PROJECT_ROOT
 import re
 import subprocess
 import tempfile
 
-BUNDLED = Path(__file__).resolve().parents[1] / 'config/profiles'
-DOWNLOAD = Path(__file__).resolve().parents[1] / 'data/profiles.json'
+BUNDLED = PROJECT_ROOT / 'config/profiles'
+DOWNLOAD = PROJECT_ROOT / 'data/profiles.json'
 REMOTE = 'https://raw.githubusercontent.com/lpchelkal/DLNAcast/main/config/profiles'
 BRANDS = ('lg', 'samsung')
 LIMIT = 2 * 1024 * 1024

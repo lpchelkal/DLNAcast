@@ -1,18 +1,18 @@
-from i18n import tr
+from ui.i18n import tr
 import os
-import streaming
-import subtitles
-from dialogs import dialog
+from playback import streaming
+from media import subtitles
+from ui.dialogs import dialog
 import re
-from media_cache import Cache, cache_key
-from video import conversion
-from progress import duration_seconds, run_ffmpeg
-from profile_config import load
+from media.media_cache import Cache, cache_key
+from media.video import conversion
+from ui.progress import duration_seconds, run_ffmpeg
+from dlna.profile_config import load
 import subprocess
 from pathlib import Path
+from paths import PROJECT_ROOT
 
-
-BIN = Path(__file__).resolve().parents[1] / '.deps/imageio_ffmpeg/binaries'
+BIN = PROJECT_ROOT / '.deps/imageio_ffmpeg/binaries'
 FF = next(BIN.glob('ffmpeg-*'), None)
 LANG = {'rus':tr('Russian'),'eng':tr('English'),'ukr':tr('Ukrainian'),'jpn':tr('Japanese'),
         'fra':tr('French'),'fre':tr('French'),'spa':tr('Spanish'),'deu':tr('German'),

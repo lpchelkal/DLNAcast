@@ -2,7 +2,7 @@
 from pathlib import Path
 import subprocess
 import json
-from i18n import tr
+from ui.i18n import tr
 
 
 def buttons(mode):

@@ -1,15 +1,15 @@
 """Experimental DLNA streaming from a growing MPEG-TS file."""
-from i18n import tr
+from ui.i18n import tr
 import logging
-import ts_seek
-from subtitles import video_args
+from playback import ts_seek
+from media.subtitles import video_args
 import shutil
 import subprocess
 import threading
 import time
 from pathlib import Path
 
-from progress import render
+from ui.progress import render
 
 # LG also blocks AVTransport.Seek from the terminal when OP=00.
 # Only next_request() authorizes a change of position.

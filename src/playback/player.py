@@ -1,5 +1,5 @@
 """Экран и управление сеансом DLNA."""
-from i18n import tr
+from ui.i18n import tr
 import curses
 import logging
 import os
