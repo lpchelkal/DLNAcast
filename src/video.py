@@ -58,5 +58,5 @@ def conversion(info, cfg, enc):
                + '\n'.join('• ' + reason for reason in reasons)
                + f'\n\nПосле конвертации — {output}.'
                + '\nПодготовка всей записи может занять десятки минут.'
-               + '\nНастройки звука применяются в обоих режимах.')
+               + '\nНастройки звука применяются во всех режимах.')
     return Conversion(','.join(filters), warning)
