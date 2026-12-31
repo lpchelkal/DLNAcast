@@ -157,7 +157,7 @@ class Live:
             with self.switch_lock:
                 if self.closed.is_set():
                     return
-                target, local = self.reconnect.next_request() if body else (self.offset, False)
+                target, local = self.reconnect.next_request(seek) if body else (self.offset, False)
                 if local and (target < self.offset or target >= self.offset + self.position):
                     try:
                         self._reposition(target)
@@ -198,7 +198,8 @@ class Live:
                     if chunk:
                         handler.wfile.write(chunk)
                         if not anchored:
-                            timeline.anchor_at(stamp)
+                            blocked = not local and bool(seek or (rng and rng != 'bytes=0-'))
+                            timeline.anchor_at(stamp, blocked=blocked)
                             anchored = True
                     elif done:
                         break
