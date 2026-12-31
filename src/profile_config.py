@@ -43,8 +43,8 @@ class Audio:
     bitrate: int = 192000
     channels: int = 2
 
-    def arguments(self, codec, layout):
-        if self.mode == 'auto' and codec == self.codec and layout in {
+    def arguments(self, codec, layout, *, allow_copy=True):
+        if allow_copy and self.mode == 'auto' and codec == self.codec and layout in {
                 1: ('mono',), 2: ('stereo',), 6: ('5.1', '5.1(side)')}[self.channels]:
             return ['-c:a', 'copy']
         return ['-c:a', self.codec, '-ac', str(self.channels), '-b:a', str(self.bitrate)]

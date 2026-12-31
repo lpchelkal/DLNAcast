@@ -1,4 +1,5 @@
 import os
+import streaming
 from dialogs import dialog
 import re
 from media_cache import Cache, cache_key
@@ -75,7 +76,7 @@ def prepare(source, folder, details):
     cache = Cache(cfg)
     options, plan, duration = inspect_media(source, cfg, enc)
     selected = choose(list(options)) if len(options) > 1 else next(iter(options), None)
-    audio = []
+    audio = seek_audio = []
     index = None
     copy_audio = True
     if selected:
@@ -85,6 +86,8 @@ def prepare(source, folder, details):
         copy_audio = args == ['-c:a', 'copy']
         mapping = ['-map', '0:' + index, '-disposition:a:0', 'default']
         audio = mapping + args
+        # Copied audio may start at the preceding video keyframe after input seeking.
+        seek_audio = mapping + sound.arguments(codec, layout, allow_copy=False)
         print('Выбрано:', selected, flush=True)
 
     filters = None
@@ -107,10 +110,21 @@ def prepare(source, folder, details):
                 return local
         else:
             actions = ['Перекодировать и смотреть']
+            try:
+                if cfg.getboolean('streaming', 'enabled', fallback=True):
+                    actions.append(streaming.LABEL)
+            except ValueError as exc:
+                raise SystemExit(f'Проверь [streaming] enabled — {exc}')
             if cache.enabled:
                 actions.insert(1, later)
             actions.append(direct)
             choice = choose(actions, plan.warning)
+            if choice == streaming.LABEL:
+                live = streaming.Live(cfg, FF, source, folder, plan.filters, enc, audio,
+                                      duration, cache, key, current_key, seek_audio=seek_audio)
+                details['live'] = live
+                details['mode'] = 'Потоковое перекодирование · MPEG-TS'
+                return live.path
             if choice == later:
                 estimate = (duration or 0) * (enc.bitrate + sound.bitrate) / 8
                 def encode(target):

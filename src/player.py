@@ -43,8 +43,20 @@ def draw(win, details, state, pos, total, entry, notice):
         length = max(1, width - 6)
         filled = int(length * fraction)
         rows.append(('█'*filled + '░'*(length-filled) + f'  {int(fraction*100):3d}%', accent))
-    rows += [(clock(pos) + ' / ' + clock(total), bold),
-             ('Переход  ' + entry + '▏' if entry else notice, accent),
+    rows.append((clock(pos) + ' / ' + clock(total), bold))
+    live = details.get('live')
+    if live and height >= 16:
+        encoded = int(live.position) + live.offset
+        if total:
+            fraction = min(1, encoded / total)
+            length = max(1, width - 6)
+            filled = int(length * fraction)
+            rows.append(('█'*filled + '░'*(length-filled) + f'  {int(fraction*100):3d}%', bold))
+        ahead = max(0, encoded - pos) if pos is not None else None
+        warning = ahead is not None and ahead < live.minimum and live.status is None
+        rows.append((f'Кодирование  {clock(encoded)}   {live.speed}   Запас  {clock(ahead)}'
+                     + ('  Мало данных' if warning else ''), bold if warning else 0))
+    rows += [('Переход  ' + entry + '▏' if entry else notice, accent),
              ('Пробел  Пауза     ← →  10 с     ↓ ↑  1 мин', 0),
              ('12:30 + Enter  Перейти     Esc  Сброс     Q  Выход', 0)]
     win.erase()
@@ -69,9 +81,11 @@ def monitor(win, action, url, details):
                 curses.init_pair(1, curses.COLOR_CYAN, -1)
         except curses.error:
             pass
+    live = details.get('live')
     total, pos = details['duration'], None
     bookmark = details.get('bookmark')
     resume = details.get('resume', 0)
+    pending = None
     attempts = 0
     awaiting = 0
     state = entry = notice = ''
@@ -80,6 +94,14 @@ def monitor(win, action, url, details):
     stopped = None
     while True:
         now = time.monotonic()
+        if live and live.switching:
+            stopped = None
+            if win:
+                draw(win, details, state, pos, total, entry, 'Подготовка видео с новой позиции…')
+            time.sleep(.1)
+            continue
+        if live and live.status not in (None, 0) and not live.switching:
+            raise SystemExit('Кодирование прервано. Проверьте свободное место или выберите полную конвертацию.')
         if now >= poll:
             poll = now + (1 if win else 3)
             try:
@@ -111,7 +133,21 @@ def monitor(win, action, url, details):
                     try:
                         info = action('GetPositionInfo')
                         pos = seconds(info.findtext('.//RelTime'))
-                        total = seconds(info.findtext('.//TrackDuration')) or total
+                        if live:
+                            timeline = live.reconnect
+                            raw = pos
+                            if pos is not None:
+                                pos = timeline.position(raw, paused=state == 'PAUSED_PLAYBACK')
+                        else:
+                            total = seconds(info.findtext('.//TrackDuration')) or total
+                        if pending:
+                            expected, deadline = pending
+                            if pos is not None and abs(expected - pos) <= 3:
+                                notice = ''
+                                pending = None
+                            elif time.monotonic() > deadline:
+                                notice = 'Телевизор не подтвердил переход'
+                                pending = None
                         uri = info.findtext('.//TrackURI')
                         if uri and uri != url:
                             return False
@@ -153,6 +189,7 @@ def monitor(win, action, url, details):
         if key in (ord('q'), ord('Q'), 3):
             raise KeyboardInterrupt
         if key in (27, curses.KEY_BACKSPACE, 127, 8):
+            pending = None
             entry = '' if key == 27 else entry[:-1]
             notice = ''
         elif 48 <= key <= 58:
@@ -176,6 +213,8 @@ def monitor(win, action, url, details):
                         current = seconds(info.findtext('.//RelTime'))
                         if current is None:
                             raise ValueError('Неизвестна позиция воспроизведения')
+                        if live:
+                            current = live.reconnect.position(current)
                         target = max(0, current + STEPS[key])
                     else:
                         target = seconds(entry)
@@ -183,7 +222,21 @@ def monitor(win, action, url, details):
                             raise ValueError('Введите время в формате 12:30 или 1:02:30')
                     if total:
                         target = min(target, total - 1)
-                    action('Seek', Unit='REL_TIME', Target=clock(target))
+                    if live:
+                        pending, entry = None, ''
+                        timeline = live.reconnect
+                        timeline.request(target)
+                        try:
+                            action('Seek', Unit='REL_TIME', Target=clock(target))
+                        except ERRORS as error:
+                            timeline.cancel()
+                            logging.warning('Stream Seek rejected: %s', error)
+                            notice = f'Телевизор отклонил переход на {clock(target)}'
+                            continue
+                        pending = (target, time.monotonic() + 6)
+                        logging.info('Stream Seek requested: %s', clock(target))
+                    else:
+                        action('Seek', Unit='REL_TIME', Target=clock(target))
                     resume = awaiting = 0
                     notice = 'Запрошен переход на ' + clock(target)
                     entry = ''
@@ -211,7 +264,12 @@ def play(action, url, details):
             if info.findtext('.//TrackURI') == url:
                 bookmark = details.get('bookmark')
                 if bookmark and bookmark.last is not None:
-                    bookmark.update(seconds(info.findtext('.//RelTime')), bookmark.total, 'STOPPED')
+                    position = seconds(info.findtext('.//RelTime'))
+                    if position is not None:
+                        live = details.get('live')
+                        if live:
+                            position = live.reconnect.position(position)
+                        bookmark.update(position, bookmark.total, 'STOPPED')
                 action('Stop')
         except ERRORS:
             print('Телевизор не подтвердил остановку. Сервер завершает работу.')
