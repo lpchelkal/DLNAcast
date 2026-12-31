@@ -178,7 +178,18 @@ class Live:
                 stamp = offset + relative
                 logging.info('MPEG-TS local=%s target=%s stamp=%.3f byte=%d',
                              local, target, stamp, start)
-                handler.send_response(200)
+                # webOS sends both Range and NPT. Return the actual keyframe
+                # range, never the TV's estimated byte position in a VBR stream.
+                partial = bool(rng and seek)
+                handler.send_response(206 if partial else 200)
+                if partial:
+                    # Growing streams have no final size. webOS needs the
+                    # current span with an unknown total and an open connection.
+                    complete = self.status == 0
+                    size = f.seek(0, 2)
+                    handler.send_header('Content-Range', f'bytes {start}-{size-1}/{size if complete else "*"}')
+                    if complete:
+                        handler.send_header('Content-Length', str(size-start))
                 handler.send_header('Content-Type', 'video/mpeg')
                 handler.send_header('Connection', 'close')
                 handler.send_header('Accept-Ranges', 'none')

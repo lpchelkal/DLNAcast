@@ -10,7 +10,8 @@ import xml.etree.ElementTree as ET
 from http.client import HTTPException
 
 ERRORS = (OSError, HTTPException, ET.ParseError, ValueError)
-STATES = {'PLAYING': '▶ Воспроизведение', 'PAUSED_PLAYBACK': 'Ⅱ Пауза',
+TRANSITIONS = ('TRANSITIONING', 'LG_TRANSITIONING')
+STATES = {'LG_TRANSITIONING': 'Загрузка…', 'PLAYING': '▶ Воспроизведение', 'PAUSED_PLAYBACK': 'Ⅱ Пауза',
           'TRANSITIONING': 'Загрузка…', 'STOPPED': 'Остановлено',
           'NO_MEDIA_PRESENT': 'Нет видео'}
 STEPS = {curses.KEY_LEFT: -10, curses.KEY_RIGHT: 10,
@@ -92,7 +93,7 @@ def monitor(win, action, url, details):
     state = entry = notice = ''
     failures = 0
     start = poll = time.monotonic()
-    stopped = None
+    stopped = loading_since = None
     while True:
         now = time.monotonic()
         if live and live.switching:
@@ -111,7 +112,7 @@ def monitor(win, action, url, details):
                     raise ValueError('Missing state')
             except ERRORS as error:
                 failures += 1
-                stopped = None
+                stopped = loading_since = None
                 poll = time.monotonic() + 3
                 logging.warning('Status failed: %s (%d)', type(error).__name__, failures)
                 if failures >= 12:
@@ -124,6 +125,18 @@ def monitor(win, action, url, details):
                     if not win:
                         print(current, flush=True)
                 failures, state = 0, current
+                if live and state in TRANSITIONS:
+                    if loading_since is None:
+                        loading_since = now
+                    elif now - loading_since >= 30:
+                        if action('GetPositionInfo').findtext('.//TrackURI') != url:
+                            return False
+                        logging.warning('TV stalled in %s for 30 seconds', state)
+                        action('Stop')
+                        raise SystemExit('Телевизор не завершил загрузку за 30 секунд. '
+                                         'Сеанс остановлен. Попробуйте «Перекодировать и смотреть».')
+                else:
+                    loading_since = None
                 if state in ('STOPPED', 'NO_MEDIA_PRESENT'):
                     stopped = stopped or now
                     if now - start >= 9 and now - stopped >= 3:
@@ -235,6 +248,7 @@ def monitor(win, action, url, details):
                     if live:
                         pending, entry = None, ''
                         timeline = live.reconnect
+                        logging.info('Sending terminal seek: %s', clock(target))
                         timeline.request(target)
                         try:
                             action('Seek', Unit='REL_TIME', Target=clock(target))

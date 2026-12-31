@@ -68,7 +68,8 @@ def matches_time(header, target):
         seconds = sum(float(part) * 60**i for i, part in enumerate(reversed(parts)))
     except ValueError:
         return False
-    return abs(seconds - target) < 1
+    # webOS rounds an AVTransport seek to a nearby keyframe (e.g. 17 -> 18).
+    return abs(seconds - target) <= 2
 
 
 class Reconnect:
@@ -101,6 +102,7 @@ class Reconnect:
                 self.pending = None
             if self.pending:
                 target = self.pending[0]
+                logging.info('Pending terminal seek: target=%s npt=%s', target, seek)
                 if not seek or matches_time(seek, target):
                     self.pending = None
                     return target, True

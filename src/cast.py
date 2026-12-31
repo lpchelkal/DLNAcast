@@ -1,4 +1,9 @@
 import logging
+import errno
+import socket
+import time
+from urllib.error import HTTPError
+from urllib.parse import urlsplit
 import player
 import streaming
 import history
@@ -137,6 +142,39 @@ def stream(source, workspace, bookmark):
     return result
 
 
+def release_stale_stream(action, ip):
+    """Release only an abandoned local DLNAcast URL, never another active player."""
+    try:
+        if action('GetTransportInfo').findtext('.//CurrentTransportState') not in player.TRANSITIONS:
+            return False
+        uri = action('GetPositionInfo').findtext('.//TrackURI') or ''
+        old = urlsplit(uri)
+        if (old.scheme != 'http' or old.hostname != ip or not old.port or
+                not re.fullmatch(r'/[0-9a-f]{36}\.[a-z0-9]+', old.path) or
+                Path(old.path).suffix not in MIMES):
+            return False
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.settimeout(.5)
+            if probe.connect_ex((ip, old.port)) != errno.ECONNREFUSED:
+                return False
+        if action('GetCurrentTransportActions').findtext('.//Actions', '').strip() != 'Stop':
+            return False
+        if action('GetPositionInfo').findtext('.//TrackURI') != uri:
+            return False
+        logging.info('Releasing abandoned DLNAcast stream')
+        action('Stop')
+        for _ in range(10):
+            time.sleep(.2)
+            state = action('GetTransportInfo').findtext('.//CurrentTransportState')
+            if state in ('STOPPED', 'NO_MEDIA_PRESENT'):
+                return True
+            if state not in player.TRANSITIONS:
+                break
+    except player.ERRORS:
+        logging.warning('Cannot verify abandoned stream', exc_info=True)
+    return False
+
+
 def transmit(file, details, ip, tv, action):
     live = details.get('live')
     ext = file.suffix.lower()
@@ -158,7 +196,13 @@ def transmit(file, details, ip, tv, action):
     meta=f'<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item id="1" parentID="0" restricted="1"><dc:title>MacBook</dc:title><upnp:class>object.item.videoItem</upnp:class><res protocolInfo="http-get:*:{mime}:{features}"{duration}{length}>{url}</res></item></DIDL-Lite>'
     threading.Thread(target=server.serve_forever,daemon=True).start()
     try:
-        action('SetAVTransportURI',CurrentURI=url,CurrentURIMetaData=meta)
+        try:
+            action('SetAVTransportURI', CurrentURI=url, CurrentURIMetaData=meta)
+        except HTTPError as exc:
+            logging.warning('SetAVTransportURI rejected: HTTP %s', exc.code)
+            if exc.code != 500 or not release_stale_stream(action, ip):
+                raise
+            action('SetAVTransportURI', CurrentURI=url, CurrentURIMetaData=meta)
         action('Play',Speed='1')
         return player.play(action, url, details)
     finally:
