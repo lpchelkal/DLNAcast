@@ -1,5 +1,6 @@
 import logging
 import player
+import streaming
 import history
 import media_cache
 import tracks
@@ -49,6 +50,8 @@ class Stream(BaseHTTPRequestHandler):
     def send(self,body):
         tv, path, file, size, mime = self.server.media
         if self.client_address[0]!=tv or self.path!=path: return self.send_error(404)
+        if self.server.live:
+            return self.server.live.serve(self, body)
         start,end=0,size-1
         rng=self.headers.get('Range')
         if rng:
@@ -91,24 +94,51 @@ def stream(source, workspace, bookmark):
     file = tracks.prepare(source, workspace, details)
     if file is None:
         return False
-    details['resume'] = bookmark.ask()
-    ext = file.suffix.lower()
-    mime = MIMES[ext]
-    size=file.stat().st_size
+    live = details.get('live')
+    if not live:
+        details['resume'] = bookmark.ask()
     ip,tv,control_url=discover()
     details['tv'] = tv
     action = partial(send_action, control_url)
-    duration = media_info(file, details)
-    path='/'+secrets.token_hex(18)+ext
-    server=ThreadingHTTPServer((ip,0),Stream)
-    server.media = (tv, path, file, size, mime)
-    url=f'http://{ip}:{server.server_port}{path}'
-    meta=f'<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item id="1" parentID="0" restricted="1"><dc:title>MacBook</dc:title><upnp:class>object.item.videoItem</upnp:class><res protocolInfo="http-get:*:{mime}:{FEATURES}"{duration} size="{size}">{url}</res></item></DIDL-Lite>'
     log_dir = Path(__file__).resolve().parents[1] / 'logs'
     log_dir.mkdir(exist_ok=True)
     logging.basicConfig(filename=log_dir / 'playback.log', filemode='w', force=True,
                         format='%(asctime)s %(message)s', level=logging.INFO)
     logging.info('Session started')
+    if not live:
+        return transmit(file, details, ip, tv, action)
+    print('Поток MPEG-TS. Если телевизор не примет поток, выберите «Перекодировать и смотреть».')
+    try:
+        live.start(0)
+        result = transmit(file, details, ip, tv, action)
+    except player.ERRORS as exc:
+        logging.exception('Stream failed')
+        raise SystemExit(f'Поток не запущен ({exc}). Попробуйте «Перекодировать и смотреть».')
+    finally:
+        live.stop()
+    live.save_complete()
+    return result
+
+
+def transmit(file, details, ip, tv, action):
+    live = details.get('live')
+    ext = file.suffix.lower()
+    mime = 'video/mpeg' if live else MIMES[ext]
+    size = file.stat().st_size
+    duration = media_info(file, details)
+    features = FEATURES
+    length = f' size="{size}"'
+    if live:
+        details['duration'] = live.duration
+        features = streaming.FEATURES
+        length = ''
+        duration = f' duration="{player.clock(live.duration)}"' if live.duration else ''
+    path='/'+secrets.token_hex(18)+ext
+    server=ThreadingHTTPServer((ip,0),Stream)
+    server.live = live
+    server.media = (tv, path, file, size, mime)
+    url=f'http://{ip}:{server.server_port}{path}'
+    meta=f'<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item id="1" parentID="0" restricted="1"><dc:title>MacBook</dc:title><upnp:class>object.item.videoItem</upnp:class><res protocolInfo="http-get:*:{mime}:{features}"{duration}{length}>{url}</res></item></DIDL-Lite>'
     threading.Thread(target=server.serve_forever,daemon=True).start()
     try:
         action('SetAVTransportURI',CurrentURI=url,CurrentURIMetaData=meta)
@@ -118,7 +148,7 @@ def stream(source, workspace, bookmark):
         logging.info('Session ended')
         server.shutdown()
         server.server_close()
-        bookmark.save()
+        details['bookmark'].save()
 
 
 def main(source):
